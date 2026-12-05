@@ -768,6 +768,8 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .md table { display: block; max-width: 100%; overflow-x: auto; }
 /* Cells keep whole words, so a wide table scrolls sideways instead of breaking "Heading" into "Hea/ding". */
 .md :is(th, td) { overflow-wrap: normal; }
+/* Phones: a column never gets squeezed to one word per line by a wide neighbour; the table scrolls sideways instead. */
+@media (max-width: 720px) { .md :is(th, td) { min-width: 9em; } }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md pre { background: var(--surface-2); padding: var(--sp-3h); border-radius: var(--r-sm); overflow-x: auto; }
@@ -3690,6 +3692,9 @@ button.hd-mode:disabled { cursor: default; }
   .phone-only { display: inline-flex !important; }
   .desktop-only, .topbar .pill, .topbar .inbox, .topbar .header-menu, .topbar .tool-group, .topbar .usage, .topbar .key-hint, .hint-legend { display: none !important; }
   .app { height: 100dvh; }
+  /* Above the header and below the bottom bar (behind Safari's bars) the page shows the bars' own colour; the board keeps its own. */
+  body { background: var(--surface); }
+  .app-row { background: var(--bg); }
   .topbar { gap: var(--sp-3); padding: calc(var(--sp-3) + env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-3) max(var(--sp-4), env(safe-area-inset-left)); }
   .topbar .profile-select { min-width: 0; }
   .topbar .profile-select .select-trigger { min-width: 0; max-width: 46vw; }
