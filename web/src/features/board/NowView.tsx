@@ -85,18 +85,12 @@ export function NowView({ inbox, tickets, slug, onOpen, onMarkDone, onSnooze, on
     );
   };
 
+  const helperTrouble = !!helper?.status && (helper.status.problem || helper.status.paused);
   return (
     <main className="now" aria-busy={!inboxLoaded || !ticketsLoaded}>
       {helper && (
         <div className="now-helper">
-          {helper.status?.notice && (
-            <div className="inbox-notice small">
-              <span>Notifications now come grouped: routine waits arrive together in a summary, urgent ones interrupt you.</span>
-              <button className="btn small ghost" onClick={helper.onNoticeSeen}>Got it</button>
-            </div>
-          )}
           <MessagesEntry unread={helper.unread} onOpen={helper.onOpenMessages} />
-          <HelperStatusLine status={helper.status} compact total={inbox.length} />
         </div>
       )}
       {!inboxLoaded && <>
@@ -123,6 +117,20 @@ export function NowView({ inbox, tickets, slug, onOpen, onMarkDone, onSnooze, on
           </div>
           {showOlder && <>{page("older", groups.older).map(card)}{moreRow("older", groups.older)}</>}
         </>
+      )}
+
+      {/* The helper's notes come after what needs you. Its status line only when something is wrong (the counts above
+          already say what needs you); "only on this Mac" is the "Get told on this phone" card's job below. */}
+      {helper && (helper.status?.notice || helperTrouble) && (
+        <div className="now-helper now-helper-notes">
+          {helper.status?.notice && (
+            <div className="inbox-notice small">
+              <span>Notifications now come grouped: routine waits arrive together in a summary, urgent ones interrupt you.</span>
+              <button className="btn small ghost" onClick={helper.onNoticeSeen}>Got it</button>
+            </div>
+          )}
+          {helperTrouble && <HelperStatusLine status={helper.status} reach={false} compact total={inbox.length} />}
+        </div>
       )}
 
       <h2 className="now-head">Running{ticketsLoaded && <> · {running.length}</>}</h2>
