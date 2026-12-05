@@ -199,7 +199,7 @@ Small numbers (0 to 7) only order parts inside one component (a resize handle ov
 
 **Empty and loading states.** Empty: what goes here, why it's empty, one action. Loading under 300ms shows nothing; under 1s a quiet spinner; longer shows skeletons; past 10s says what it is waiting for and offers Retry.
 
-## 10. Phone rules (≤720px, `PHONE_QUERY`)
+## 10. Phone rules (≤720px, or a phone held sideways: touch and ≤500px tall; `PHONE_QUERY`)
 
 - Touch targets at least **44x44px**: phone and touch rules use `var(--tap)`, never a typed 40px. Links inside prose get vertical padding so the hit area is 44px tall; small text links and icons (`.link-btn`, `.mini-link`, `.ws-act`, `.info-tip`, chat notes) get an invisible `::after` hit area, 24px on desktop and `--tap` on phone.
 - At least 8px between neighbouring targets.

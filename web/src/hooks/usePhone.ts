@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-/** Phone layout breakpoint; keep in step with the `max-width: 720px` rules in styles.css. */
-export const PHONE_QUERY = "(max-width: 720px)";
+/** Phone layout breakpoint, a phone held sideways (short touch screen) included; every phone @media block in styles.css repeats it. */
+export const PHONE_QUERY = "(max-width: 720px), (pointer: coarse) and (max-height: 500px)";
 
 function mediaStore(q: string) {
   const query = typeof window !== "undefined" ? window.matchMedia(q) : null;

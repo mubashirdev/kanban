@@ -58,7 +58,7 @@ import { useHuddle, members } from "../huddle/huddle";
 import { HuddlePanel } from "../huddle/HuddlePanel";
 import type { HuddleSeed, TeamRequest } from "../team/Team";
 import { StarToggle } from "../../components/StarToggle";
-import { usePhone } from "../../hooks/usePhone";
+import { useMedia, usePhone } from "../../hooks/usePhone";
 import { useShrinkHeader } from "../../hooks/useShrinkHeader";
 import { toast } from "../../components/toast";
 import { FollowUpChip } from "./FollowUpChip";
@@ -310,7 +310,9 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   const [runOpen, setRunOpen] = useState(false);
   // Phones: scrolling the chat down folds the status pill row under the title away (the tab row always stays);
   // scrolling up brings it back. A new tab or ticket starts with the row shown.
-  const slim = useShrinkHeader(bodyRef, phone && tab === "chat", `${tab}:${ticket.id}`);
+  // A phone held sideways has no room for that row at all: always slim there.
+  const sideways = useMedia("(pointer: coarse) and (max-height: 500px)");
+  const slim = useShrinkHeader(bodyRef, phone && tab === "chat", `${tab}:${ticket.id}`) || sideways;
   // Phones: the details sheet under the header's title ("move": opened by M, the keyboard on the current column).
   const [sheet, setSheet] = useState<null | "open" | "move">(null);
   useEffect(() => setSheet(null), [ticket.id]);

@@ -180,7 +180,7 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 /* Phones: the smallest text is 12px. */
-@media (max-width: 720px) { :root { --fs-2xs: 12px; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { :root { --fs-2xs: 12px; } }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -350,7 +350,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .disk-banner > .btn { flex: none; }
 /* Working keeps the button's place, so the line doesn't change height. */
 .btn.disk-banner-busy { display: inline-flex; align-items: center; gap: var(--sp-2); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Text on its own line, Free up space and × under it (the mockup's phone layout); both big enough to tap. */
   .banner.disk-banner { flex-wrap: wrap; row-gap: var(--sp-2); }
   /* The result has no button: its words share the line with ×. */
@@ -366,7 +366,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .update-banner > .btn { flex: none; }
 .update-line { display: inline-flex; align-items: center; gap: var(--sp-2h); }
 .update-line .spinner { flex: none; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Text on its own line, the button and × under it; both big enough to tap. */
   .banner.update-banner { flex-wrap: wrap; row-gap: var(--sp-2); font-size: var(--fs-md); }
   .banner.update-banner.has-action > span:first-child { flex-basis: 100%; }
@@ -374,7 +374,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
   .banner.update-banner .icon-btn { width: var(--tap); height: var(--tap); }
 }
 /* The hourly check-in offer (App.tsx), on the phone's Board tab: the text on its line, the buttons and × under it. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .banner.checkin { flex-wrap: wrap; row-gap: var(--sp-2); }
   .banner.checkin > span:first-child { flex-basis: 100%; }
   .banner.checkin .icon-btn { width: var(--tap); height: var(--tap); }
@@ -405,7 +405,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .cs-actions { display: flex; gap: var(--sp-3); justify-content: flex-end; margin-top: var(--sp-5); }
 .cs-cmd { background: var(--surface-2); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); overflow-wrap: anywhere; user-select: all; }
 .cs-later { margin-top: var(--sp-5); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .cs-strip > .btn, .cs-sheet .btn { min-height: var(--tap); }
   .cs-body > input { min-height: var(--tap); }
   .cs-row .btn, .cs-actions .btn { flex: 1; justify-content: center; }
@@ -470,7 +470,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .col-review .column-title::before { background: var(--st-review); }
 /* A column's hint is its title's tooltip; a phone shows it under the column chips when the shown chip is tapped. */
 .col-jump-hint { margin: var(--sp-2h) var(--sp-4) 0; font-size: var(--fs-xs); color: var(--muted); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* The column chips name the shown column and its count. */
   .column-head :is(.column-title, .count) { display: none; }
   /* Only Backlog's + and the ✦ stay: one short row at the right, no empty band above the first card. */
@@ -693,7 +693,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 }
 /* Desktop: dialogs sit in the middle. margin: auto centres one that fits and, unlike align-items: center, lets a taller
    one start at the top (24px gap) with the overlay scrolling, so nothing is cut off above. Phones keep the sheet. */
-@media (min-width: 721px) {
+@media (min-width: 721px) and (min-height: 501px), (min-width: 721px) and (pointer: fine) {
   .overlay { padding: var(--sp-6) var(--sp-5); }
   .overlay > .modal { margin: auto; transform-origin: center; }
 }
@@ -702,7 +702,7 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .modal.wide { max-width: 760px; }
 .modal-grip { display: none; }
 /* New ticket on desktop: in the middle of the screen, not near the top (the phone keeps its bottom sheet). */
-@media (min-width: 721px) {
+@media (min-width: 721px) and (min-height: 501px), (min-width: 721px) and (pointer: fine) {
   /* Auto margins centre it yet let a tall form scroll from its top instead of being cut off. */
   .modal.new-ticket-modal { margin-block: auto; transform-origin: center; }
 }
@@ -769,7 +769,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 /* Cells keep whole words, so a wide table scrolls sideways instead of breaking "Heading" into "Hea/ding". */
 .md :is(th, td) { overflow-wrap: normal; }
 /* Phones: a column never gets squeezed to one word per line by a wide neighbour; the table scrolls sideways instead. */
-@media (max-width: 720px) { .md :is(th, td) { min-width: 9em; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .md :is(th, td) { min-width: 9em; } }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md pre { background: var(--surface-2); padding: var(--sp-3h); border-radius: var(--r-sm); overflow-x: auto; }
@@ -782,7 +782,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .md .code-copy:hover { background: var(--border); }
 .md .code-copy.done { color: var(--ok); }
 .md .code-copy.failed { color: var(--err); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .md pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .md code { background: var(--surface-2); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
@@ -814,7 +814,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .ev-footer.is-error { color: var(--err); }
 .ev-live { color: var(--accent-text); display: flex; gap: var(--sp-3); align-items: center; font-size: var(--fs-sm); }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .board { scroll-snap-type: x mandatory; }
   .column { flex: 0 0 82vw; scroll-snap-align: start; }
   .column.collapsed { flex: 0 0 42px; }
@@ -835,7 +835,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
   text-align: left; padding: var(--sp-3) var(--sp-3h); border: 0; border-bottom: 1px solid var(--border); background: transparent; cursor: pointer; border-radius: var(--r-sm);
 }
 .picker-links { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .picker-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-1); }
   .picker-path { grid-column: 1 / -1; grid-row: 2; }
 }
@@ -1019,7 +1019,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .drawer-resize:focus-visible { outline: none; }
 .drawer.resizing { user-select: none; animation: none; }
 .drawer.resizing * { cursor: col-resize !important; }
-@media (max-width: 720px) { .drawer { width: 100% !important; } .drawer-resize { display: none; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .drawer { width: 100% !important; } .drawer-resize { display: none; } }
 
 /* mode toggle */
 .segmented { display: inline-flex; background: var(--surface-2); border-radius: var(--r-sm); padding: var(--sp-1); gap: var(--sp-1); }
@@ -1116,7 +1116,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .pdf-zoom { width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: var(--fs-lg); line-height: 1; cursor: pointer; }
 .pdf-zoom:hover:not(:disabled) { background: color-mix(in srgb, var(--term-text) 15%, transparent); }
 .pdf-zoom:disabled { opacity: 0.4; cursor: default; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .pdf-scroll { padding: var(--sp-2) var(--sp-2) calc(2 * var(--sp-7)); gap: var(--sp-2h); }
   .pdf-tools { right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
   .pdf-zoom { width: var(--tap); height: var(--tap); }
@@ -1152,7 +1152,7 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .outputs.narrow .output-side { width: auto; flex: 1; max-height: none; }
 .outputs.narrow .output-file { min-height: 44px; }
 /* Phone: no type icons; the ⋯ always shows (40px) beside the age; rows at least 44px. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .output-file .tree-icon { display: none; }
   .output-file, .output-files .tree-row { min-height: 44px; }
   .output-row .output-file, .output-row:is(:hover, :focus-within, .selected) .output-file { padding-right: calc(var(--sp-7) + var(--sp-5)); }
@@ -1169,7 +1169,7 @@ body > .output-view.reader { position: fixed; }
 }
 .reader .output-bar-name { text-align: center; font-size: var(--fs-sm); }
 /* A previewed page on a phone: Back, Open in new tab and Share on the first line, the file name readable on its own line. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .reader.html .output-bar { flex-wrap: wrap; row-gap: 0; }
   .reader.html .output-bar > .link-btn { margin-left: auto; min-height: var(--tap); }
   .reader.html .output-bar-name { order: 9; flex-basis: 100%; text-align: left; padding: 0 var(--sp-2h) var(--sp-1); white-space: normal; overflow-wrap: anywhere; }
@@ -1264,7 +1264,7 @@ body > .output-view.reader { position: fixed; }
 .task-sheet-body { flex: 1; min-height: 0; }
 .task-sheet-body .chat-log { padding: var(--sp-5) var(--sp-5) var(--sp-3h); }
 .task-sheet-body .composer { margin: 0 var(--sp-4) var(--sp-4); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .waiting-wrap { margin: 0 var(--sp-3) var(--sp-2h); }
   .task-sheet { width: 100%; }
   .task-sheet-head { padding-top: max(var(--sp-3h), env(safe-area-inset-top)); }
@@ -1361,7 +1361,7 @@ body > .output-view.reader { position: fixed; }
 .proposal-fresh input:disabled { cursor: default; }
 .proposal-fresh > span { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); }
 .proposal-fresh b { font-weight: 600; color: var(--text); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .proposal-fresh { min-height: var(--tap); }
   .proposal-fresh input { width: 22px; height: 22px; }
   .proposal-fresh b { font-size: var(--fs-lg); }
@@ -1385,7 +1385,7 @@ label.waiting-jobs-cancel input { width: 20px; height: 20px; flex: none; margin:
 p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 /* delete_schedule: the user confirms deleting a schedule (ScheduleDeleteCard.tsx) */
 .sdc-what { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .sched-delete-card .proposal-actions .btn, .delete-card .proposal-actions .btn { min-height: 44px; padding: 0 var(--sp-5); font-size: var(--fs-sm); }
 }
 /* propose_helper_rule: a line for what the helper knows about you, added with one tap (HelperRuleCard.tsx) */
@@ -1395,7 +1395,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .hrc-line { margin: 0; font-size: var(--fs-sm); font-weight: 600; background: var(--surface-2); border-radius: var(--r-sm); padding: var(--sp-3) var(--sp-3h); white-space: pre-wrap; overflow-wrap: anywhere; }
 .helper-rule-card .proposal-actions { justify-content: flex-end; border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .helper-rule-card .proposal-actions .btn { min-height: 40px; padding: 0 var(--sp-5); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .helper-rule-card .proposal-actions .btn { min-height: 44px; padding: 0 var(--sp-5); font-size: var(--fs-sm); }
 }
 /* propose_teammate: a teammate the user saves with one click */
@@ -1449,7 +1449,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .tt-focus-row > span { padding-top: var(--sp-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .tt-focus-row textarea { font-size: var(--fs-sm); }
 .tt-edit-note { margin: 0; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .form label.tt-focus-row { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
   .tt-focus-row > span { padding-top: 0; }
   .sqc-actions .btn { flex: 1 1 auto; }
@@ -1883,10 +1883,12 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .qc-phone .qc-thread .turn { column-gap: var(--sp-3h); }
 .qc-phone .qc-thread .reply-text { font-size: var(--fs-lg); line-height: 1.55; }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .reply-text { line-height: 1.55; }
-  .panel-main .chat-log { padding: var(--sp-5) var(--sp-4) var(--sp-3h); }
-  .panel-main .composer { margin: 0 var(--sp-3) var(--sp-3); }
+  /* Sideways, the notch side has a safe-area inset: keep text and buttons out from under it. */
+  .panel-main .chat-log { padding: var(--sp-5) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-3h) max(var(--sp-4), env(safe-area-inset-left)); }
+  .panel-main .composer { margin: 0 max(var(--sp-3), env(safe-area-inset-right)) var(--sp-3) max(var(--sp-3), env(safe-area-inset-left)); }
+  .panel .turn-bar { margin: 0 max(var(--sp-3), env(safe-area-inset-right)) var(--sp-2h) max(var(--sp-3), env(safe-area-inset-left)); }
   .turn-name, .me-meta, .steps-line, .time-divider { font-size: var(--fs-sm); }
 }
 .conv-tools { font-size: var(--fs-xs); opacity: 0.85; }
@@ -1924,7 +1926,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .agent-result.error { background: var(--err-soft); color: var(--err); white-space: pre-wrap; }
 .agent-result h6 { margin: 0 0 var(--sp-1); }
 .agent-result.error h6 { color: inherit; }
-@media (max-width: 720px) { .agent-type { display: none; } .agents { max-width: 100%; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .agent-type { display: none; } .agents { max-width: 100%; } }
 /* workflow blocks (Workflow tool calls): phases with their helper agents, live counts, time and cost */
 .workflows { align-self: stretch; display: flex; flex-direction: column; gap: var(--sp-3); max-width: 92%; }
 .workflow { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
@@ -1956,7 +1958,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .wf-script { margin: 0 var(--sp-4) var(--sp-3); max-height: 320px; overflow: auto; background: var(--bg); border-radius: var(--r-sm); padding: var(--sp-3) var(--sp-3h); font: var(--fs-xs)/1.5 var(--mono); white-space: pre; }
 .wf-foot { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border); background: var(--surface-2); }
 .wf-hint { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .workflows { max-width: 100%; }
   .wf-head { flex-wrap: wrap; }
   .wf-meta { margin-left: 0; width: 100%; padding-left: var(--sp-6); }
@@ -1972,7 +1974,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .composer:focus-within .composer-keys { display: inline; }
 /* Phone: one 40px "+" adds a photo or a file (ImagePickButton merged), beside a 40px Send. */
 .btn.image-pick.add-pick { justify-content: center; }
-@media (max-width: 720px) { .image-pick-group .btn.image-pick.add-pick { width: var(--tap); min-width: var(--tap); min-height: var(--tap); padding: 0; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .image-pick-group .btn.image-pick.add-pick { width: var(--tap); min-width: var(--tap); min-height: var(--tap); padding: 0; } }
 .composer-warn-more { margin-top: var(--sp-2); color: var(--text); opacity: 0.8; }
 /* Small, at the right just above the message box: an arrow, "↓ New" when something arrived while reading up. */
 .jump-latest {
@@ -1992,7 +1994,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .form-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes form-chip-in { from { opacity: 0; transform: translateY(var(--sp-2h)); } }
 @media (prefers-reduced-motion: reduce) { .form-chip { animation: none; } }
-@media (max-width: 720px) { .form-chip { height: var(--tap); } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .form-chip { height: var(--tap); } }
 .composer .btn.primary:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); opacity: 1; }
 
 /* ============ interview question card (one at a time) ============ */
@@ -2049,7 +2051,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 /* "Or type your own": a plain text field under the options; its border shows the accent while it is the answer. */
 .qopts .qother { border-radius: var(--r-md); padding: var(--sp-3h) var(--sp-4); }
 .qopts .qother.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-@media (max-width: 720px) { .qsteps { display: none; } .qopts .qother { min-height: 44px; font-size: var(--fs-md); } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .qsteps { display: none; } .qopts .qother { min-height: 44px; font-size: var(--fs-md); } }
 .qsummary { margin: 0; padding-left: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-2h); font-size: var(--fs-sm); }
 .qsummary li > span { display: block; font-weight: 600; }
 .qsummary .link-btn { font-weight: 500; color: var(--muted); font-size: var(--fs-sm); }
@@ -2220,7 +2222,7 @@ button.your-turn.go:focus-visible { outline: 2px solid currentColor; outline-off
 .quick-hint { margin-top: var(--sp-2h); font-size: var(--fs-xs); }
 .quick-sent { margin-top: var(--sp-3); display: flex; align-items: center; gap: var(--sp-3h); flex-wrap: wrap; font-size: var(--fs-sm); }
 .quick-sent span { overflow-wrap: anywhere; min-width: 0; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .quick-reply { min-height: var(--tap); font-size: var(--fs-lg); }
   .quick-sent .btn { min-height: var(--tap); }
 }
@@ -2262,12 +2264,15 @@ button.your-turn.go:focus-visible { outline: 2px solid currentColor; outline-off
 .row-more-menu { width: auto; min-width: 160px; }
 .inbox-entry.snoozed .inbox-title { color: var(--muted); }
 /* A cleared row shrinks away (LEAVE_MS in inboxOrder.ts) so the next one slides up instead of jumping under the pointer. */
-.inbox-entry { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), padding var(--dur-base) var(--ease-out); }
+/* The collapse animates only while leaving: a transition on the rows kept stale heights after a resize in Safari (rotating a phone clipped the text). */
+.inbox-entry { display: grid; grid-template-rows: 1fr; }
+.inbox-entry.leaving { transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), padding var(--dur-base) var(--ease-out); }
 .inbox-entry-in { min-height: 0; overflow: hidden; }
 .inbox-entry.leaving { grid-template-rows: 0fr; opacity: 0; padding-bottom: 0; pointer-events: none; }
 .inbox-older-head { display: flex; align-items: center; gap: var(--sp-2h); padding-right: var(--sp-2); }
 .inbox-older-head .inbox-snoozed-toggle { flex: 1; }
-.now-card.need { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), padding var(--dur-base) var(--ease-out), margin var(--dur-base) var(--ease-out), border-width var(--dur-base) var(--ease-out); }
+.now-card.need { display: grid; grid-template-rows: 1fr; }
+.now-card.need.leaving { transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), padding var(--dur-base) var(--ease-out), margin var(--dur-base) var(--ease-out), border-width var(--dur-base) var(--ease-out); }
 .now-card-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; margin: calc(-1 * var(--sp-2)); padding: var(--sp-2); }
 .now-card.need.leaving { grid-template-rows: 0fr; opacity: 0; padding-top: 0; padding-bottom: 0; margin-bottom: 0; border-top-width: 0; border-bottom-width: 0; pointer-events: none; }
 .now-older { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: var(--sp-5) 0 var(--sp-2h); }
@@ -2281,7 +2286,7 @@ button.your-turn.go:focus-visible { outline: 2px solid currentColor; outline-off
 .phone-team .team-body:not(.single) { flex-direction: column; }
 .phone-team .tm-list { width: auto; min-width: 0; max-width: none; max-height: 38%; flex: none; border-right: 0; border-bottom: 1px solid var(--border); }
 .phone-team .tm-detail { flex: 1; min-height: 0; }
-@media (prefers-reduced-motion: reduce) { .inbox-entry, .now-card.need { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .inbox-entry.leaving, .now-card.need.leaving { transition: none; } }
 .inbox-snoozed-toggle { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; border-radius: var(--r-sm); }
 .inbox-snoozed-toggle:hover, .inbox-snoozed-toggle:focus-visible { background: var(--surface-2); }
 .inbox-empty { padding: var(--sp-3); margin: 0; }
@@ -2307,7 +2312,7 @@ button.your-turn.go:focus-visible { outline: 2px solid currentColor; outline-off
 .panel-error { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); margin: var(--sp-3h) var(--sp-6) 0; cursor: default; }
 .panel-error span { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .select-label .need-chip { margin-left: var(--sp-2h); vertical-align: 1px; }
-@media (max-width: 720px) { .search input { width: 160px; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .search input { width: 160px; } }
 
 /* pasted images */
 .md img { max-width: 100%; }
@@ -2436,7 +2441,7 @@ textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--
 .code-gutter { color: var(--muted); text-align: right; user-select: none; opacity: 0.7; padding-right: var(--sp-3) !important; position: sticky; left: 0; background: var(--surface); }
 .code-text { tab-size: 4; }
 /* Phones: no line numbers, so the code gets the whole width. */
-@media (max-width: 720px) { .code-gutter { display: none; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .code-gutter { display: none; } }
 
 /* highlight.js tokens, from the board palette so light and dark both work */
 .hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
@@ -2490,7 +2495,7 @@ textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--
 .mcp-add .row.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3h); }
 .mcp-add input { background: var(--surface); }
 .mcp-pair { display: grid; grid-template-columns: 1fr 1.4fr 26px; gap: var(--sp-2h); align-items: center; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .form.mcp { max-height: calc(100dvh - 90px); }
   .mcp-toolbar { flex-wrap: wrap; }
   .mcp-toolbar-text, .mcp-toolbar .sched-intro { flex-basis: 100%; }
@@ -2556,7 +2561,7 @@ textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--
 .sched-switch input.switch:checked::after { left: 21px; }
 .sched-switch input.switch:not(:checked) { background: color-mix(in srgb, var(--muted) 45%, var(--border)); }
 .sched-del-list { margin: var(--sp-2h) 0 0; padding-left: var(--sp-5); max-height: 160px; overflow-y: auto; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .sched-row { flex-wrap: wrap; }
   .sched-row .mcp-main { flex: 1 1 0; }
   .sched-switch { min-width: 44px; min-height: 44px; margin-top: calc(-1 * var(--sp-3)); }
@@ -2587,7 +2592,7 @@ textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--
 .job-over-toggle { align-self: flex-start; }
 button.badge.job-chip { border: 0; font: inherit; font-size: var(--fs-2xs); font-weight: 600; cursor: pointer; background: var(--info-soft); color: var(--info); }
 button.badge.job-chip:hover { filter: brightness(0.96); text-decoration: underline; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .job-row { flex-wrap: wrap; }
   .job-actions { flex-basis: 100%; flex-wrap: wrap; }
   .job-actions .btn { min-height: var(--tap); }
@@ -2670,7 +2675,7 @@ button.badge.job-chip:hover { filter: brightness(0.96); text-decoration: underli
 .toast.leaving { animation: toast-out var(--dur-fast) var(--ease-in) forwards; pointer-events: none; }
 @keyframes toast-out { to { opacity: 0; transform: translateY(4px); } }
 /* Phone: a light card at the top (clear of the bottom tabs and the message box), full width, a tone stripe on the left. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .toaster { top: calc(8px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: 10px; transform: none; align-items: stretch; gap: var(--sp-2h); }
   .toast {
     max-width: none; min-height: 48px; padding: var(--sp-2h) var(--sp-2h) var(--sp-2h) var(--sp-4); gap: var(--sp-2h); border-radius: var(--r-md); font-size: var(--fs-md); line-height: 1.35;
@@ -3002,7 +3007,7 @@ button.pill:hover { color: var(--text); }
 .changes-tray { display: flex; align-items: center; gap: var(--sp-3h); padding: var(--sp-3h) var(--sp-5); border-top: 1px solid var(--border); background: var(--surface); }
 .changes-tray b { color: var(--accent-text); }
 /* Phone: one pane at a time, the file list full width, then the tapped file's diff with Back. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .changes-bar { padding-left: var(--sp-4); padding-right: var(--sp-2); }
   .changes-icon { width: var(--tap); height: var(--tap); }
   .changes-side { width: auto; flex: 1; border-right: 0; }
@@ -3073,7 +3078,7 @@ button.pill:hover { color: var(--text); }
 .slash-item b .slash-name { flex-shrink: 0; color: var(--text); font-size: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .slash-item > span { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .slash-item em { font-style: normal; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Phone: the name (and its tag) on the first line, the whole description under it; each row a full tap tall. */
   .slash-item { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-1); min-height: var(--tap); }
   .slash-item em { grid-row: 1; grid-column: 2; }
@@ -3276,7 +3281,7 @@ button.pill:hover { color: var(--text); }
 .huddle-line-acts { display: flex; align-items: center; gap: var(--sp-2h); margin-left: auto; flex: none; }
 .huddle-line-note { padding: var(--sp-2) 0 0 var(--sp-6); }
 .huddle-line-edit { margin: var(--sp-3) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-3)); border-top: 1px solid var(--border); padding-bottom: var(--sp-3); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .huddle-line-acts .btn.small { min-height: var(--tap); }
   .huddle-line-x { width: var(--tap); height: var(--tap); }
 }
@@ -3324,7 +3329,7 @@ button.pill.host-off { background: transparent; border: 1px dashed var(--border)
 .panel-huddle-start .roster-template { padding-left: 0; padding-right: 0; }
 .panel-huddle-start .roster-table th:first-child, .panel-huddle-start .roster-table td:first-child { padding-left: 0; }
 /* Narrow screens: each roster row stacks (name line, then count, mode and model, then focus) instead of a 6-column table that scrolls sideways. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .roster-table thead { display: none; }
   .roster-table, .roster-table tbody { display: block; }
   .roster-table tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2h) var(--sp-3); padding: var(--sp-3) calc(var(--sp-7) + var(--sp-5)) var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--border); }
@@ -3338,7 +3343,7 @@ button.pill.host-off { background: transparent; border: 1px dashed var(--border)
   .roster-role, .roster-focus { min-width: 0; }
 }
 .panel-huddle-start .huddle-card-actions { padding-left: 0; padding-right: 0; border-top: 0; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .panel-huddle-start { padding: var(--sp-4); }
   .panel-huddle-start .huddle-card-actions .btn.small { min-height: var(--tap); }
 }
@@ -3626,7 +3631,7 @@ button.hd-mode:disabled { cursor: default; }
 .limit-details { font-size: var(--fs-xs); color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .limit-banner .limit-actions { margin-top: 0; flex: none; }
 .limit-more { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .limit-banner .limit-actions .btn { min-height: var(--tap); }
   .limit-details { min-height: var(--tap); display: inline-flex; align-items: center; }
 }
@@ -3688,13 +3693,15 @@ button.hd-mode:disabled { cursor: default; }
 /* phone layout (≤720px, usePhone.ts): Now home + bottom tab bar, one board column at a time, full-screen ticket */
 .phone-only { display: none !important; }
 .phone-nav, .col-jump { display: none; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .phone-only { display: inline-flex !important; }
   .desktop-only, .topbar .pill, .topbar .inbox, .topbar .header-menu, .topbar .tool-group, .topbar .usage, .topbar .key-hint, .hint-legend { display: none !important; }
   .app { height: 100dvh; }
   /* Above the header and below the bottom bar (behind Safari's bars) the page shows the bars' own colour; the board keeps its own. */
   body { background: var(--surface); }
   .app-row { background: var(--bg); }
+  /* Sideways, nothing under the notch: the header and bottom bar pad themselves, this keeps everything between clear. */
+  .app-col > :not(.phone-nav) { margin-left: env(safe-area-inset-left); margin-right: env(safe-area-inset-right); }
   .topbar { gap: var(--sp-3); padding: calc(var(--sp-3) + env(safe-area-inset-top)) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-3) max(var(--sp-4), env(safe-area-inset-left)); }
   .topbar .profile-select { min-width: 0; }
   .topbar .profile-select .select-trigger { min-width: 0; max-width: 46vw; }
@@ -4028,7 +4035,7 @@ button.hd-mode:disabled { cursor: default; }
 
 /* Phone (≤720px): the description box footer is a row of tap buttons (Photo, File, @ Snippet, / Skill; DescriptionEditor),
    and New ticket puts Start on its own full-width row with Save for later below. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .desc-editor-foot.phone { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) var(--sp-2h); overflow: visible; font-size: var(--fs-md); color: var(--text); }
   .desc-editor-foot .desc-editor-tool, .desc-editor-foot .btn.desc-editor-tool {
     min-height: var(--tap); padding: 0 var(--sp-3h); border: 0; border-radius: var(--r-sm); background: none; box-shadow: none;
@@ -4050,7 +4057,7 @@ button.hd-mode:disabled { cursor: default; }
 
 /* huddle on a phone (HuddlePanel, ≤720px): a one-line bar with a ⋯ sheet, Chat / People / Findings panes, the session full screen */
 .hd-seg { display: none; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   div.huddle { position: relative; }
   .huddle-bar { padding: var(--sp-2h) var(--sp-3) var(--sp-2h) var(--sp-4); flex-wrap: nowrap; white-space: nowrap; min-height: 44px; overflow: hidden; }
   .huddle-bar > * { flex: none; }
@@ -4117,7 +4124,7 @@ button.hd-mode:disabled { cursor: default; }
 /* Phone (≤720px): output file cards show their whole name above the buttons; composers give the text the full width with
    Image / Stop / Send on a row below (the hint line hides, warnings still show); the huddle's status, spend and Chat / People / Findings share one row. */
 .chat-file-dir { display: none; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* One compact row per file: name (folder above, small), size, Open and ⋯ (Copy file, Download). */
   .chat-file { gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3h); }
   .chat-file b { font-size: var(--fs-md); }
@@ -4152,7 +4159,7 @@ button.hd-mode:disabled { cursor: default; }
 .usage-teammates-head .muted { margin-left: var(--sp-3); }
 .usage-table-wrap { overflow-x: auto; }
 /* Phone: one card per line (number then its words), so there's no half-empty row; rows of the run table stay readable. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .panel-scroll.panel-usage { padding: var(--sp-5) var(--sp-4) max(var(--sp-5), env(safe-area-inset-bottom)); }
   .usage-stats { grid-template-columns: 1fr; gap: var(--sp-3); }
   .usage-stat { display: flex; align-items: baseline; gap: var(--sp-4); padding: var(--sp-3h) var(--sp-4); }
@@ -4234,7 +4241,7 @@ button.tag-chip:hover { border-color: currentColor; }
 .search.has-tags:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .search.has-tags input { width: 150px; padding: var(--sp-2h) 0; border: 0; box-shadow: none; background: transparent; }
 .search-tag { flex: none; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .board-bar .search.has-tags input { width: auto; flex: 1; min-width: 60px; }
   /* Bigger touch targets for removing and picking tags. */
   .tag-x { padding: var(--sp-1) var(--sp-2); }
@@ -4282,7 +4289,7 @@ button.tag-chip:hover { border-color: currentColor; }
 .help-card.error h5 { color: var(--err); }
 .help-meta { margin-top: var(--sp-2h); font-size: var(--fs-xs); }
 .help-actions { display: flex; gap: var(--sp-2h); margin-top: var(--sp-3); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .help-btn-label { display: none; }
   .help-btn { width: 36px; height: 34px; padding: 0; justify-content: center; }
   .help-sheet .help-item { padding: var(--sp-4); min-height: 56px; justify-content: center; }
@@ -4337,7 +4344,7 @@ button.tag-chip:hover { border-color: currentColor; }
 .run-chip .chip-set .select-trigger { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .run-key { margin-right: var(--sp-2); opacity: 0.75; }
 .run-key::after { content: ":"; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Phones: just the values, after a thin divider next to the tags. */
   .run-settings { margin-left: 0; padding-left: var(--sp-3h); border-left: 1px solid var(--border); }
   .run-key { display: none; }
@@ -4413,7 +4420,7 @@ button.tag-chip:hover { border-color: currentColor; }
 .auto-check.need span { font-weight: 600; color: var(--warn); }
 .auto-val { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .auto-where select { width: 100%; max-width: 100%; min-height: 40px; }
-@media (max-width: 720px) { .auto-where select { min-height: 44px; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .auto-where select { min-height: 44px; } }
 .auto-line { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .auto-service { width: 200px; max-width: 100%; }
 .auto-hint { font-size: var(--fs-xs); color: var(--muted); }
@@ -4455,7 +4462,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
 .auto-card-start input { width: 18px; height: 18px; flex: none; margin: var(--sp-1) 0 0; accent-color: var(--accent-strong); }
 .auto-card-start > span { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); }
 .auto-card-open { align-self: flex-start; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .auto-card-start { min-height: 44px; }
   .auto-card-start input { width: 22px; height: 22px; }
   .auto-card-start > span { font-size: var(--fs-md); }
@@ -4493,7 +4500,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
 .conn-paste-row { display: flex; gap: var(--sp-2h); }
 .conn-paste-row input { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-xs); background: var(--surface); }
 .conn-add-pass { align-self: flex-start; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Automations: full screen, controls at least 44px tall, 16px text in fields (no iPhone zoom). */
   .overlay:has(> .auto-modal) { padding: 0; align-items: stretch; }
   .modal.auto-modal { max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; overflow: hidden; }
@@ -4574,7 +4581,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
   .part-of-row .mini-link { min-height: var(--tap); display: inline-flex; align-items: center; padding: 0 var(--sp-2h); }
   .part-suggest .fc-chip, .part-suggest .fc-row { min-height: 44px; }
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .panel-ticket .part-of-row:has(> .part-suggest) > .field-key { padding-top: 0; }
   .fc.part-suggest { align-items: flex-start; }
   .part-suggest .fc-chip, .part-suggest .fc-row { min-height: 44px; }
@@ -4609,7 +4616,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
 .find-links-wait { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
 .find-links-elapsed { font-variant-numeric: tabular-nums; }
 .find-links-foot > span { display: flex; flex-wrap: wrap; gap: var(--sp-2h); justify-content: flex-end; }
-@media (max-width: 720px) { .find-links-body { padding: 0 var(--sp-5) max(var(--sp-5), env(safe-area-inset-bottom)); } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .find-links-body { padding: 0 var(--sp-5) max(var(--sp-5), env(safe-area-inset-bottom)); } }
 .find-links-list { overflow-y: auto; min-height: 0; }
 .find-links-group { border-top: 1px solid var(--border); padding: var(--sp-3h) 0; }
 .find-links-parent { font-weight: 600; margin-bottom: var(--sp-2); }
@@ -4674,7 +4681,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
   .header-menu-list kbd, .cmdbar-input kbd, .cmdbar-keys, .search-kbd, .cmdbar-foot > span:not(.cmdbar-foot-note) { display: none; }
 }
 /* Phone width without a coarse pointer (some phone browsers report a fine one): no key chips either. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .key-hint, .hint-legend { display: none !important; }
   .header-menu-list kbd, .cmdbar-input kbd, .cmdbar-keys, .search-kbd, .cmdbar-foot > span:not(.cmdbar-foot-note) { display: none; }
 }
@@ -4734,7 +4741,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
 .panel-main .undo-bar { margin: 0 max(var(--sp-6), calc((100% - var(--read-max)) / 2)) var(--sp-3); }
 .qc-thread .undo-bar { margin: 0 max(var(--sp-5), calc((100% - var(--thread-max)) / 2)) var(--sp-3); }
 .qc-phone .qc-thread .undo-bar { margin: 0 var(--sp-3) var(--sp-3); }
-@media (max-width: 720px) { .panel-main .undo-bar { margin: 0 var(--sp-3) var(--sp-3); } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .panel-main .undo-bar { margin: 0 var(--sp-3) var(--sp-3); } }
 .rewind-confirm { margin-top: var(--sp-3); padding: var(--sp-3h); border: 1px solid var(--warn); background: var(--surface); border-radius: var(--r-md); font-size: var(--fs-sm); }
 .rewind-confirm ul { margin: var(--sp-2h) 0; padding-left: var(--sp-5); }
 .rewind-warn { font-size: var(--fs-xs); color: var(--muted); margin-bottom: var(--sp-2h); }
@@ -4827,7 +4834,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
 /* The title keeps at least ~14em; when the actions don't fit beside it they wrap below it. */
 .ft-row { flex-wrap: wrap; }
 .ft-body { flex-basis: 14em; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Phone: the title gets the whole line; Show on board / Make it its own work sit on their own line below it. */
   .ft-body { flex-basis: 0; }
   .ft-row { row-gap: 0; }
@@ -4886,7 +4893,7 @@ button.fc-chip:hover, button.fc-chip[aria-expanded="true"] { color: var(--text);
 .fc-row:last-child { border-bottom: 0; }
 .fc-row:hover { background: var(--surface-2); }
 .fc-list select { margin: var(--sp-2) var(--sp-4) var(--sp-2h); width: auto; max-width: calc(100% - 24px); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .fc-title { max-width: 28ch; }
   .fc-hide-phone { display: none; }
   .fc-list select { max-width: none; width: calc(100% - 24px); }
@@ -5128,7 +5135,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .message-page .msg-ticket .msg-question { font-size: var(--fs-md); margin-top: var(--sp-1); }
 .message-page .tell-helper > .muted.small { font-size: var(--fs-sm); }
 /* Phone: the history list reads like the message page (title, then a smaller muted line). */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .messages-body { padding: var(--sp-4) var(--sp-5); }
   .msg-tabs { margin: 0 calc(-1 * var(--sp-5)); padding: 0 var(--sp-5); }
   .msg-tab-hint { font-size: var(--fs-sm); }
@@ -5209,7 +5216,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .helper-settings .hs-suggest code { font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .helper-settings .hs-card > .muted.small { line-height: 1.45; }
 /* Phone: one clear text scale (row title, smaller muted hint), more room for the rows, pickers on their own line. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .helper-settings:not(.auto-wrap) { padding-left: var(--sp-5); padding-right: var(--sp-5); }
   .helper-settings .ch-ttl { font-size: var(--fs-lg); line-height: 1.3; }
   .helper-settings .ch-ttl.big { font-size: var(--fs-lg); font-weight: 700; }
@@ -5235,7 +5242,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .auto-pane.notify-pane { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); }
 .notify-reach { flex: none; }
 .notify-modal .auto-foot-note { flex: 1; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .notify-reach { margin: var(--sp-4) var(--sp-5) var(--sp-2); }
   .auto-pane.notify-pane { padding: var(--sp-4) var(--sp-5) max(var(--sp-5), env(safe-area-inset-bottom)); }
   .notify-modal .auto-pane { flex: 1; min-height: 0; overflow-y: auto; }
@@ -5314,7 +5321,7 @@ button.composer-old:hover { color: var(--text); }
 .ctx-when .link-btn { font-size: var(--fs-xs); }
 .ctx-error { display: flex; align-items: center; gap: var(--sp-3); justify-content: space-between; padding: var(--sp-3) var(--sp-3h); margin-bottom: var(--sp-3h); border-radius: var(--r-sm); background: var(--err-soft); color: var(--err); font-size: var(--fs-xs); }
 .ctx-loading { display: flex; align-items: center; gap: var(--sp-3); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .composer-meta { flex: 1 1 100%; }
   .composer-foot.one-row .composer-meta { flex: 1 1 auto; }
   .composer-foot.one-row .ctx-chip { min-height: var(--tap); }
@@ -5387,7 +5394,7 @@ button.composer-old:hover { color: var(--text); }
 .browser-opt-main > input { width: 100%; }
 .browsers-note { background: var(--warn-soft); color: var(--warn); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-3h); font-size: var(--fs-xs); margin-top: var(--sp-2); }
 .task-browsers .modal-head .run-sheet-done { flex: none; min-height: 34px; padding: 0 var(--sp-5); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .browser-meta > input, .browsers-add-form input, .browser-start input { width: 100%; font-size: var(--fs-lg); }
   .browser-opt-main > input { font-size: var(--fs-lg); }
   .browser-remove { min-height: var(--tap); }
@@ -5416,7 +5423,7 @@ button.composer-old:hover { color: var(--text); }
    full text, proposed tickets with their status under the title, 14px minimum for step rows and file buttons. */
 .qfoot .qback:not(:disabled) { color: var(--text); }
 .tool-row[open] > summary { white-space: normal; overflow-wrap: anywhere; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .tool-note { display: flex; align-items: center; gap: var(--sp-2); white-space: nowrap; font-size: var(--fs-sm); padding: 0 var(--sp-3h); min-height: 36px; }
   .tool-note .link-btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; min-height: 36px; }
   .steps-line, .steps-line > summary { font-size: var(--fs-md); }
@@ -5440,12 +5447,12 @@ button.composer-old:hover { color: var(--text); }
 .md .path-fold-list { display: none; }
 .md .path-fold.open .path-fold-list { display: inline; }
 .md .path-fold.open .path-fold-btn { margin-right: var(--sp-2h); }
-@media (max-width: 720px) { .md .path-fold-btn { min-height: 36px; padding: 0 var(--sp-4); } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .md .path-fold-btn { min-height: 36px; padding: 0 var(--sp-4); } }
 /* Phones' Ticket tab (TicketDrawer details): the description first, then one "Status" row that folds the status blocks;
    field rows stack the label above a full-width control. */
 .status-fold-sum { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; margin-left: auto; }
 .status-fold[aria-expanded="true"] .fold-chev.side { transform: rotate(90deg); }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .panel-ticket .details-desc { order: -1; flex: none; border-top: 0; }
   .panel-ticket .details-pinned { border-top: 1px solid var(--border); }
   .panel-ticket .status-fold { width: 100%; min-height: 44px; margin: calc(-1 * var(--sp-2h)) 0; }
@@ -5464,7 +5471,7 @@ button.composer-old:hover { color: var(--text); }
   .panel-ticket .show-on-board input { width: 20px; height: 20px; margin: 0; }
 }
 .jump-latest { flex: none; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* The PR card's top line wraps at phone width instead of squeezing "Pull request" and the base branch. */
   .panel-ticket .pr-head { flex-wrap: wrap; row-gap: var(--sp-1); }
   .panel-ticket .pr-head .pr-label { white-space: nowrap; }
@@ -5571,7 +5578,7 @@ button.composer-old:hover { color: var(--text); }
 .claude-name-msg { font-size: var(--fs-xs); color: var(--ok); }
 .claude-name-msg.err { color: var(--err); }
 .tm-was { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* The sheet's title stays put; the list or the detail scrolls inside it. */
   .modal-overlay > .modal.ave-modal { height: auto; max-height: 92dvh; }
   .ave-body { grid-template-columns: minmax(0, 1fr); }
@@ -5638,7 +5645,7 @@ button.composer-old:hover { color: var(--text); }
 .ctx.ctx-quiet { display: contents; }
 .ctx.ctx-quiet > .ctx-chip { display: none; }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Ticket chat on a phone: Claude's face small on the name line, then the replies, cards and steps at full width. */
   .chat-log .turn { grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--sp-3); }
   .chat-log .turn-av { width: 24px; height: 24px; font-size: var(--fs-2xs); }
@@ -5681,7 +5688,7 @@ button.composer-old:hover { color: var(--text); }
   .chat > .composer > .old-chat-ask > .btn { min-height: var(--tap); min-width: 0; padding: var(--sp-2) var(--sp-3); justify-content: center; text-align: center; white-space: normal; line-height: 1.2; }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* Phone chats: a white page in the light theme (--chat-bg), the user's bubble light grey (--me-bubble). The ticket
      panel is already --surface; the Ask tab and its Chats bar get it here. */
   .qc-phone, .qc-phone .qc-head { background: var(--chat-bg); }
@@ -5716,7 +5723,7 @@ button.composer-old:hover { color: var(--text); }
 @media (pointer: coarse) { .card:active { background: var(--surface-2); } }
 /* A11: touch tablets (no hover, wider than a phone): the collapse button always shows, and the hover-only pin can't be
    hit by accident (pinned cards keep theirs). */
-@media (hover: none) and (min-width: 721px) {
+@media (hover: none) and (min-width: 721px) and (min-height: 501px) {
   .column:not(:hover):not(:focus-within) .column-collapse,
   .column-head .column-collapse { width: var(--tap); height: var(--tap); padding: 0; margin-left: 0; opacity: 1; overflow: visible; }
   .card:not(.is-pinned):not(.pin-phone) > .card-pin { visibility: hidden; }
@@ -5727,7 +5734,7 @@ button.composer-old:hover { color: var(--text); }
   button.badge { position: relative; }
   button.badge::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--tap); transform: translateY(-50%); }
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .cmdbar-cancel { flex: none; min-height: var(--tap); padding: 0 var(--sp-2); font-size: var(--fs-lg); }
   .topbar-icon { width: var(--tap); height: var(--tap); }
   .now-actions .btn { min-height: var(--tap); }
@@ -5792,7 +5799,7 @@ ul.family-tab-tree { list-style: none; margin: 0; }
   .ft-actions > * { min-height: var(--tap); }
   .ft-show input { width: 20px; height: 20px; }
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* B05: Stop and Send are 44px and 12px apart while a run goes. */
   .chat > .composer .composer-actions { gap: var(--sp-4); }
   .chat > .composer .composer-actions .btn { min-height: var(--tap); }
@@ -5815,7 +5822,7 @@ ul.family-tab-tree { list-style: none; margin: 0; }
   .output-name { white-space: normal; overflow-wrap: anywhere; }
   .output-name .output-dir { display: block; }
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* B13: "More" under a question option is finger-sized on a phone. */
   .qmore { min-height: var(--tap); padding: 0 var(--sp-4); }
 }
@@ -5851,7 +5858,7 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 .req { color: var(--err); margin-left: var(--sp-1); }
 .why-off { font-size: var(--fs-xs); color: var(--warn); font-weight: 600; }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .empty-state-text { font-size: var(--fs-md); }
   .empty-state-actions { flex-direction: column; align-self: stretch; }
   .empty-state-actions .btn { min-height: var(--tap); font-size: var(--fs-lg); }
@@ -5863,14 +5870,14 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 .new-ticket-modal .form > .field-label { margin-bottom: calc(-1 * var(--sp-3)); color: var(--text); }
 .new-ticket-modal .form > .field-label .muted { font-weight: 400; }
 .new-ticket-why { flex: 1; align-self: center; }
-@media (max-width: 720px) { .new-ticket-why { flex-basis: 100%; text-align: center; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .new-ticket-why { flex-basis: 100%; text-align: center; } }
 /* Snippets: the Automations frame (list, then the picked one). */
 .snippets-modal .snippet-new { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--sp-2); }
 .snippets-modal .snippet-hint { padding: var(--sp-5) var(--sp-6) 0; }
 .snippets-modal .snippet-fields { display: flex; flex-direction: column; gap: var(--sp-4); }
 .snippets-modal .snippet-help { margin-top: calc(-1 * var(--sp-3)); }
 .snippets-modal .auto-item-name.mono { font-family: var(--mono); }
-@media (max-width: 720px) { .snippets-modal .snippet-hint { padding: var(--sp-4) var(--sp-5) 0; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .snippets-modal .snippet-hint { padding: var(--sp-4) var(--sp-5) 0; } }
 /* Team on a phone: the list fills the screen; a teammate (or the editor) opens its own screen with a back arrow. */
 .phone-team .team-body.phone-list .tm-list { flex: 1; max-height: none; border-bottom: 0; }
 .phone-team .team-body.phone-detail .tm-detail { display: flex; flex-direction: column; }
@@ -5886,7 +5893,7 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 .auto-new { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--sp-2); }
 .auto-name-label { margin-bottom: calc(-1 * var(--sp-2)); }
 .auto-side > .empty-state { flex: 1; padding: var(--sp-6) var(--sp-3); }
-@media (max-width: 720px) { .auto-side > .empty-state { padding: var(--sp-7) var(--sp-5); justify-content: center; } }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) { .auto-side > .empty-state { padding: var(--sp-7) var(--sp-5); justify-content: center; } }
 /* Schedules: "+ New schedule" in a bar at the bottom on a phone; the form opens on its own screen. */
 .sched-phone-foot {
   position: sticky; bottom: 0; z-index: var(--z-raised); display: flex; flex-direction: column; padding: var(--sp-4) var(--sp-5) max(var(--sp-4), env(safe-area-inset-bottom));
@@ -5896,7 +5903,7 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 .sched-form-modal .mcp-add { margin: 0; border: 0; padding: var(--sp-4) var(--sp-6) var(--sp-6); }
 .sched-why { flex: 1; align-self: center; }
 .sched-loading { padding: 0; min-height: 0; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .sched-form-modal .mcp-add { padding: var(--sp-4) var(--sp-5) max(var(--sp-5), env(safe-area-inset-bottom)); }
   .sched-form-scroll { overflow-y: auto; }
 }
@@ -5935,7 +5942,7 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 .ft-show { min-height: 24px; }
 /* D4: the panel resize handles show the shared focus ring (inside the handle) as well as their accent bar. */
 :is(.drawer-resize, .sidebar-resize, .side-panels-resize):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   /* D1, D2: every phone control at least 44px (MASTER §10); small chat notes and step links get a 44px hit area. */
   :is(.link-btn, .mini-link, .ws-act, .wake-note > summary)::after { height: var(--tap); }
   .steps-line > summary, .tool-row > summary, .md .path-fold-btn, .turn-bar .btn.turn-bar-btn { min-height: var(--tap); }
