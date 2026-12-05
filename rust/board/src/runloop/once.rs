@@ -778,6 +778,11 @@ impl RunLoop {
             let st = run.st.lock();
             (st.stop_requested, st.restart_requested, st.workflow_cap_hit, st.chat.clone(), st.target_status.clone())
         };
+        // Stopped or interrupted mid-reply: Claude Code keeps no transcript entry for the cut-off text, so the chat
+        // keeps what Claude had written so far as a note.
+        if (stop_requested || run.st.lock().interrupted) && !js::trim(&draft).is_empty() {
+            self.note(slug, id, &format!("Claude's reply when it was stopped:\n\n{}", (self.opts.mask)(js::trim(&draft))));
+        }
         if !(handle.stopped() && restart_requested && !stop_requested) {
             let sat = self.satellite.clone();
             let (s2, i2, text) = (slug.to_string(), id.to_string(), (self.opts.mask)(&crate::sessions::text::strip_replies(&final_text).0));
@@ -1268,6 +1273,43 @@ mod one_session_prompt_tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_reply_stopped_midway_keeps_its_text_as_a_note() {
+        // A Claude that starts writing, then hangs until it is stopped.
+        let bin = tempfile::tempdir().unwrap();
+        let claude = bin.path().join("claude");
+        let script = r#"#!/bin/sh
+sid=s-1
+while [ $# -gt 0 ]; do case "$1" in --session-id|--resume) sid="$2"; shift;; esac; shift; done
+read -r _
+echo '{"type":"system","subtype":"init","session_id":"'"$sid"'"}'
+echo '{"type":"user","isReplay":true,"message":{"role":"user","content":"List animals."}}'
+echo '{"type":"stream_event","event":{"type":"message_start"}}'
+echo '{"type":"stream_event","event":{"type":"content_block_start"}}'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"1. Octopus"}}}'
+sleep 30
+"#;
+        std::fs::write(&claude, script).unwrap();
+        std::fs::set_permissions(&claude, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let mem = Arc::new(MemBoard::default());
+        let (_d, core, runs) = board_with(&claude.to_string_lossy(), mem.clone());
+        let id = make(&core, json!({ "status": "planning" }));
+        mem.tickets.lock().insert(("b".into(), id.clone()), Value::Object(core.tickets.get("b", &id).unwrap().json.clone()));
+        let (r, i) = (runs.clone(), id.clone());
+        tokio::task::spawn_blocking(move || r.chat("b", &i, "List animals.", Default::default())).await.unwrap().unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while runs.run_of("b", &id).is_none_or(|r| r.st.lock().draft.is_empty()) && std::time::Instant::now() < end {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let (r, i) = (runs.clone(), id.clone());
+        tokio::task::spawn_blocking(move || r.stop("b", &i)).await.unwrap();
+        while runs.is_running("b", &id) && std::time::Instant::now() < end {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let notes = std::fs::read_to_string(core.tickets.ticket_dir("b", &id).join("comments.jsonl")).unwrap_or_default();
+        assert!(notes.contains("1. Octopus"), "the cut-off text is kept: {notes}");
+    }
+
+    #[tokio::test]
     async fn a_planning_reply_that_finishes_clears_an_earlier_stop() {
         // A Claude that answers one message and ends with its input.
         let bin = tempfile::tempdir().unwrap();

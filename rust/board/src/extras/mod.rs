@@ -91,7 +91,11 @@ impl Extras {
     /// Starts the learner and plugs the linker into ticket creation; both stop with the core.
     pub fn start(self: &Arc<Self>) {
         let _ = LINKER.set(self.linker.clone());
-        self.learner.start();
+        // Learning from the user's corrections asks Claude in the background (a side call per corrected ticket): only
+        // when switched on with CKANBAN_LEARN=1.
+        if std::env::var("CKANBAN_LEARN").is_ok_and(|v| v == "1") {
+            self.learner.start();
+        }
         let l = self.learner.clone();
         self.core.on_stop("learner", move || l.stop());
     }
