@@ -989,7 +989,7 @@ impl BoardMode {
         };
         let hs = self.huddles.clone();
         // On the phone port a user-only huddle route also needs the request to come through Tailscale from another device.
-        // Changes run under the huddles lock (`Huddles::op`), so for them the check (netstat, ps, tailscale) runs here,
+        // Changes run under the huddles lock (`Huddles::op`), so for them the check (nettop, ps, tailscale) runs here,
         // before it; reads take no lock and ask only when a route needs it.
         let (port, remote_port, phone) = (peer.port(), self.remote_port, via == Listener::Remote);
         let checked = if phone && method != "GET" { Some(crate::guard::phone_user(&headers, port, remote_port).await) } else { None };
@@ -1576,7 +1576,7 @@ impl BoardMode {
             return Ok(self.error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "content-type must be application/json"));
         }
         // `userOnly`: the phone that passed its gate and came through Tailscale from another device; on this Mac, the
-        // user's own browser. Asked only where a route may need it (the check runs lsof or netstat).
+        // user's own browser. Asked only where a route may need it (the check runs lsof or nettop).
         let is_user = if routes::may_ask_user(&method, &parts) {
             match via {
                 Listener::Remote => crate::guard::phone_user(h, peer.port(), self.remote_port).await,

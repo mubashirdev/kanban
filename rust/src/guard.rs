@@ -55,8 +55,9 @@ pub async fn phone_user(headers: &HeaderMap, peer_port: u16, remote_port: u16) -
 ///   app's system extension or the open-source `tailscaled`. A board run, a shell, curl or a script runs as this user,
 ///   and other system users this user can steer (such as the printing system) run other programs, so calling the port
 ///   directly with forged headers is refused. `lsof` run as this user can't see a root process's sockets, so the owner
-///   comes from `netstat -anv`, which lists every socket's pid. (The Mac App Store app's extension runs as the user:
-///   there the phone can still read the board but not do user-only actions.)
+///   comes from `nettop`, which lists every process's sockets (`netstat -anv` did, until macOS 27 stopped listing TCP
+///   sockets there). (The Mac App Store app's extension runs as the user: there the phone can still read the board but
+///   not do user-only actions.)
 /// - Tailscale's settings forward no raw TCP port at all (`tailscale serve --tcp`): through a forward to the phone port
 ///   Tailscale's forwarder carries whatever a program on this Mac sends, X-Forwarded-For included. Not airtight: a
 ///   program that adds a forward, connects and removes it before asking is not seen (an open forwarded connection
@@ -66,7 +67,7 @@ pub async fn phone_user(headers: &HeaderMap, peer_port: u16, remote_port: u16) -
 ///   and carries the owner's login, so a board run could pass that way; the user's own browser on this Mac uses
 ///   localhost instead.
 ///
-/// Each step runs a system tool (netstat, ps, tailscale: about 50 ms together), which is fine for user-only actions,
+/// Each step runs a system tool (nettop, ps, tailscale: about 50 ms together), which is fine for user-only actions,
 /// which are rare; nothing is kept between requests.
 pub async fn from_phone(headers: &HeaderMap, peer_port: u16, remote_port: u16) -> bool {
     if peer_port == 0 || remote_port == 0 {
@@ -76,16 +77,16 @@ pub async fn from_phone(headers: &HeaderMap, peer_port: u16, remote_port: u16) -
         eprintln!("ckanban-rs: phone access: refused a user-only request: {why}");
         false
     };
-    // netstat lists every TCP socket on the Mac (a few hundred rows): fine for rare user-only actions.
-    let netstat = out(&[NETSTAT, "-anv", "-p", "tcp"]).await;
-    let pids = netstat_caller_pids(&netstat, peer_port, remote_port);
+    // nettop lists every TCP socket on the Mac (a few hundred rows): fine for rare user-only actions.
+    let nettop = out(&NETTOP_ARGS).await;
+    let pids = nettop_caller_pids(&nettop, peer_port, remote_port);
     if pids.is_empty() {
         return refuse("its caller isn't Tailscale's forwarder (no socket found)");
     }
     // SAFETY: getuid has no preconditions and can't fail.
     let me = unsafe { libc::getuid() };
     let forwarder = std::env::var(FORWARDER_UID_ENV).ok().filter(|f| !f.trim().is_empty());
-    // A socket has one owner in netstat; every row found must be the forwarder's.
+    // A socket has one owner in nettop; every row found must be the forwarder's.
     for pid in &pids {
         let line = out(&[PS, "-o", "uid=,comm=", "-p", &pid.to_string()]).await;
         if !is_forwarder(&line, me, forwarder.as_deref()) {
@@ -154,21 +155,22 @@ pub fn serve_has_no_tcp_forward(status: &str) -> bool {
 /// run can't change.
 pub const FORWARDER_UID_ENV: &str = "CKANBAN_PHONE_FORWARDER_UID";
 
-/// The pids on the caller's end of 127.0.0.1:<peer_port> -> 127.0.0.1:<remote_port>, from `netstat -anv -p tcp`
-/// (macOS). The pid column is found by its header name, as macOS versions add columns. Empty when none is found.
-pub fn netstat_caller_pids(text: &str, peer_port: u16, remote_port: u16) -> Vec<u32> {
-    let mut lines = text.lines();
-    // "Local Address" and "Foreign Address" are two words each in the header, one in a row.
-    let Some(col) = lines.by_ref().find(|l| l.starts_with("Proto")).and_then(|h| h.split_whitespace().position(|w| w == "pid")).and_then(|i| i.checked_sub(2)) else {
-        return Vec::new();
-    };
-    let (local, foreign) = (format!("127.0.0.1.{peer_port}"), format!("127.0.0.1.{remote_port}"));
-    lines
-        .map(|l| l.split_whitespace().collect::<Vec<_>>())
-        .filter(|w| w.len() > col && w[0].starts_with("tcp") && w[3] == local && w[4] == foreign && w[5] == "ESTABLISHED")
-        .filter_map(|w| w[col].parse::<u32>().ok())
-        .filter(|p| *p > 0)
-        .collect()
+/// The pids on the caller's end of 127.0.0.1:<peer_port> -> 127.0.0.1:<remote_port>, from `nettop -m tcp -L 1 -n -J
+/// state` (macOS): a "<name>.<pid>,," line per process, then a "tcp4 <local><-><foreign>,<state>," line per socket it
+/// owns. Empty when none is found.
+pub fn nettop_caller_pids(text: &str, peer_port: u16, remote_port: u16) -> Vec<u32> {
+    let want = format!("tcp4 127.0.0.1:{peer_port}<->127.0.0.1:{remote_port},Established,");
+    let mut pid: Option<u32> = None;
+    let mut pids = Vec::new();
+    for line in text.lines() {
+        // A process line is told by its end: nettop prints names raw, so a name can hold commas, dots or a line break.
+        if let Some(head) = line.strip_suffix(",,") {
+            pid = head.rsplit_once('.').and_then(|(_, p)| p.parse().ok());
+        } else if line == want {
+            pids.extend(pid.filter(|p| *p > 0));
+        }
+    }
+    pids
 }
 
 /// The visitor's address in `X-Forwarded-For`: exactly one address (Tailscale sends one), else None.
@@ -216,7 +218,7 @@ fn own_addrs() -> Vec<std::net::IpAddr> {
 
 /// The system tools the caller checks run, by full path: the daemon's PATH starts with folders a board run can write
 /// (~/.local/bin, /opt/homebrew/bin), where a fake `ps` could vouch for any caller.
-const NETSTAT: &str = "/usr/sbin/netstat";
+const NETTOP_ARGS: [&str; 8] = ["/usr/bin/nettop", "-m", "tcp", "-L", "1", "-n", "-J", "state"];
 const PS: &str = "/bin/ps";
 const LSOF: &str = "/usr/sbin/lsof";
 
@@ -373,25 +375,32 @@ mod tests {
         m
     }
 
-    const NETSTAT_SAMPLE: &str = "Active Internet connections (including servers)
-Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)          rxbytes      txbytes  rhiwat  shiwat    pid   epid state  options           gencnt    flags   flags1 usecnt rtncnt fltrs
-tcp4       0      0  127.0.0.1.7778         127.0.0.1.64526        ESTABLISHED        28312        14416  394880  146988   8733      0 00102 00000004 00000000024cdd35 00000081 01000900      2      0 000000
-tcp4       0      0  127.0.0.1.64526        127.0.0.1.7778         ESTABLISHED        29560        13792  394240  146988  84444      0 00182 00000008 00000000024cdd34 00000080 04000900      2      0 000000
-tcp4       0      0  127.0.0.1.64527        127.0.0.1.7777         ESTABLISHED        29560        13792  394240  146988    555      0 00182 00000008 00000000024cdd34 00000080 04000900      2      0 000000
-tcp4       0      0  127.0.0.1.64000        127.0.0.1.7778         TIME_WAIT          59044        13631  379520  146988  84444      0 021b1 00000008 00000000024cb45f 00000080 04000900      0      0 000000
-tcp4       0      0  127.0.0.1.7778         *.*                    LISTEN                 0            0  131072  131072   8733      0 00100 00000006 00000000024b6dd4 00000001 00000900      1      0 000000
+    const NETTOP_SAMPLE: &str = ",state,
+io.tailscale.ip.808,,
+tcp4 127.0.0.1:64526<->127.0.0.1:7778,Established,
+tcp4 127.0.0.1:64000<->127.0.0.1:7778,TimeWait,
+Tailscale.1783,,
+ckanban-rs.8733,,
+tcp4 127.0.0.1:7778<->127.0.0.1:64526,Established,
+tcp4 127.0.0.1:7778<->*:*,Listen,
+curl.555,,
+tcp4 127.0.0.1:64527<->127.0.0.1:7777,Established,
 ";
 
     #[test]
-    fn netstat_gives_the_pid_on_the_callers_end_only() {
-        assert_eq!(netstat_caller_pids(NETSTAT_SAMPLE, 64526, 7778), vec![84444]);
+    fn nettop_gives_the_pid_on_the_callers_end_only() {
+        assert_eq!(nettop_caller_pids(NETTOP_SAMPLE, 64526, 7778), vec![808]);
         // Another server port, a closed connection and an unknown port find nothing.
-        assert!(netstat_caller_pids(NETSTAT_SAMPLE, 64527, 7778).is_empty());
-        assert!(netstat_caller_pids(NETSTAT_SAMPLE, 64000, 7778).is_empty());
-        assert!(netstat_caller_pids(NETSTAT_SAMPLE, 1, 7778).is_empty());
-        // No header with a pid column: nothing (fail closed).
-        assert!(netstat_caller_pids("tcp4 0 0 127.0.0.1.64526 127.0.0.1.7778 ESTABLISHED 1 2 3 4 84444", 64526, 7778).is_empty());
-        assert!(netstat_caller_pids("", 64526, 7778).is_empty());
+        assert!(nettop_caller_pids(NETTOP_SAMPLE, 64527, 7778).is_empty());
+        assert!(nettop_caller_pids(NETTOP_SAMPLE, 64000, 7778).is_empty());
+        assert!(nettop_caller_pids(NETTOP_SAMPLE, 1, 7778).is_empty());
+        // A socket row with no process line above it: nothing (fail closed).
+        assert!(nettop_caller_pids("tcp4 127.0.0.1:64526<->127.0.0.1:7778,Established,", 64526, 7778).is_empty());
+        assert!(nettop_caller_pids("", 64526, 7778).is_empty());
+        // A program named to look like Tailscale's pid (commas, a line break) is still credited with its own pid.
+        let row = "tcp4 127.0.0.1:64526<->127.0.0.1:7778,Established,";
+        assert_eq!(nettop_caller_pids(&format!("x.808,,.9148,,\n{row}"), 64526, 7778), vec![9148]);
+        assert_eq!(nettop_caller_pids(&format!("io.tailscale.ip.808,,\na.808\nb,.9592,,\n{row}"), 64526, 7778), vec![9592]);
     }
 
     #[test]
@@ -462,7 +471,7 @@ tcp4       0      0  127.0.0.1.7778         *.*                    LISTEN       
         let c = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
         let (_s, peer) = l.accept().await.unwrap();
         assert_eq!(peer.port(), c.local_addr().unwrap().port());
-        let pids = netstat_caller_pids(&out(&[NETSTAT, "-anv", "-p", "tcp"]).await, peer.port(), port);
+        let pids = nettop_caller_pids(&out(&NETTOP_ARGS).await, peer.port(), port);
         assert_eq!(pids, vec![std::process::id()]);
         let forged = h(&[("origin", "https://mac.tail.ts.net"), ("x-forwarded-for", "100.64.1.2")]);
         assert!(!phone_user(&forged, peer.port(), port).await);
