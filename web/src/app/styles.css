@@ -729,6 +729,8 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 /* drawer */
 .drawer-wrap { position: fixed; inset: 0; background: var(--scrim-soft); z-index: var(--z-panel); display: flex; justify-content: flex-end; animation: fade-in var(--dur-fast) var(--ease-out); }
 .drawer-wrap.no-fade { animation: none; }
+/* Phone keyboard up (sheet.ts pads out its part): the full-screen ticket's own colour shows under iOS's see-through bar. */
+.drawer-wrap.kb-open { background: var(--surface); }
 /* Closing: the backdrop fades and the panel slides back out (PANEL_LEAVE_MS in motion.ts) before it goes. */
 .drawer-wrap.leaving { animation: fade-out var(--dur-fast) var(--ease-in) forwards; pointer-events: none; }
 @keyframes fade-out { to { opacity: 0; } }
@@ -3945,7 +3947,7 @@ button.hd-mode:disabled { cursor: default; }
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
     font-size: var(--fs-lg); font-weight: 700; line-height: 1.25;
   }
-  .panel.head-slim .pw-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  :is(.panel.head-slim, .kb-open > .panel) .pw-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
   /* The status word never shrinks; the reason after the dot is cut first. */
   .pw-status { display: flex; align-items: center; gap: var(--sp-2h); min-width: 0; font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; color: var(--muted); }
   .pw-word { flex: none; white-space: nowrap; }
@@ -3962,17 +3964,19 @@ button.hd-mode:disabled { cursor: default; }
   :is(.phone-who, .head-pill-row).tone-neutral .pw-word { color: var(--text); }
   :is(.phone-who, .head-pill-row) :is(.pw-reason, .pw-chev) { color: var(--muted); }
   /* The status in words sits beside the column pill (below); under the title only while the chat is scrolled down. */
-  .panel:not(.head-slim) .phone-who .pw-status { display: none; }
+  .panel:not(.head-slim):not(.kb-open > .panel) .phone-who .pw-status { display: none; }
   .head-pill-wrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; transition: grid-template-rows var(--dur-slow) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
   .head-pill-row { min-height: 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-3) var(--sp-2); }
   /* The column pill keeps its full width; only the reason after "Your turn" shrinks (ellipsis). The pill had min-width: 0,
      so on a long reason the row squeezed it to a circle and its text ran under the status words. */
   .head-pill-row > .status-pill { flex: none; }
   .head-pill-row .pw-status { flex: 1 1 auto; }
-  .panel.head-slim .head-pill-wrap { grid-template-rows: 0fr; opacity: 0; }
-  .panel.head-slim .head-pill-row { overflow: hidden; padding: 0; visibility: hidden; }
+  :is(.panel.head-slim, .kb-open > .panel) .head-pill-wrap { grid-template-rows: 0fr; opacity: 0; }
+  :is(.panel.head-slim, .kb-open > .panel) .head-pill-row { overflow: hidden; padding: 0; visibility: hidden; }
   .status-pill.sp-button { min-height: var(--tap); padding: 0 var(--sp-4); font-size: var(--fs-lg); }
   .head-row2 { gap: var(--sp-2); }
+  /* Keyboard up (sheet.ts): the slim header and no tabs, so the messages keep room above the message box. */
+  .kb-open > .panel .head-row2 { display: none; }
   .head-row2 .tabs { margin-left: 0; flex: 1 1 auto; }
   /* Tabs keep their natural width from the left with even padding; when they don't fit the row scrolls sideways,
      with the fade on the right. */

@@ -1228,6 +1228,8 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
               send={
                 // A round arrow, greyed out while the box is empty.
                 <button className={`btn small send-round${draft.trim() ? " primary" : ""}`} disabled={!draft.trim() || stopping || images.uploading} onClick={submit}
+                  // Keeps the cursor, and a phone's keyboard, in the message box for the next message.
+                  onMouseDown={(e) => e.preventDefault()}
                   aria-label={images.uploading ? "Uploading…" : "Send"} title={images.uploading ? "Uploading…" : "Send (Enter)"}>
                   {images.uploading ? <span className="spinner" aria-hidden /> : <ArrowUpIcon size={20} />}
                 </button>} />

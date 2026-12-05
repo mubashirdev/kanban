@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefO
 import { comboAria } from "../../components/SlashPicker";
 import { createPortal } from "react-dom";
 import { useLayer } from "../../lib/layers";
+import { fieldPopupPlace } from "../../lib/sheet";
 import { firstLine, matchSnippets, replaceQuery, snippetQuery } from "./snippetText";
 import { useSnippets } from "./snippets";
 
@@ -80,10 +81,7 @@ export function useSnippetPicker({ slug, ref, setValue }: {
   if (open && el) {
     const rect = el.getBoundingClientRect();
     const width = Math.min(420, window.innerWidth - 16, Math.max(260, rect.width - 24));
-    const style: CSSProperties = { left: Math.min(rect.left + 12, window.innerWidth - width - 8), width };
-    // Above the textarea when there's room (chat composer sits at the bottom), else below.
-    if (rect.top > 260) style.bottom = window.innerHeight - rect.top + GAP;
-    else style.top = rect.bottom + GAP;
+    const style: CSSProperties = { left: Math.min(rect.left + 12, window.innerWidth - width - 8), width, ...fieldPopupPlace(rect, GAP, 280) };
     popup = createPortal(
       <div id={listId} className="snippet-pop" role="listbox" aria-label="Snippets" style={style} onMouseDown={(e) => e.preventDefault()}>
         {empty ? (

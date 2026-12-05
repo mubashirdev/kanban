@@ -1,6 +1,7 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { swipeCloses, swipeIntent } from "../features/chat/msgNav";
 import { DUR_BASE_MS, DUR_FAST_MS } from "./motion";
+import { popupPlace } from "./popupPlace";
 import { PHONE_QUERY } from "../hooks/usePhone";
 
 /**
@@ -48,6 +49,40 @@ export function useCalmTouchFocus(box: RefObject<HTMLElement | null>) {
   }, []);
 }
 
+/** The screen's full height for the page. Not innerHeight: iOS 27 Safari shrinks that to the part the keyboard leaves. */
+function screenHeight(): number {
+  return document.documentElement.clientHeight;
+}
+
+/** A phone's on-screen keyboard is up (it takes part of the screen away from the page). */
+function keyboardUp(phone: MediaQueryList): boolean {
+  const vv = window.visualViewport;
+  return phone.matches && !!vv && vv.height < screenHeight() - 40;
+}
+
+/** Where a fixed popup for a text field goes (popupPlace), on the screen as it is now. */
+export function fieldPopupPlace(field: DOMRect, gap: number, maxHeight: number): CSSProperties {
+  const vv = window.visualViewport;
+  return popupPlace(field, gap, maxHeight, { shift: vv?.offsetTop ?? 0, visible: vv?.height ?? window.innerHeight, full: screenHeight() });
+}
+
+/**
+ * Safari scrolls a chat log to its very top when the keyboard resizes the panel around it. Remembers how far each
+ * chat log in `root` is scrolled up from its bottom, and returns a function that puts back any that Safari reset.
+ */
+function keepChatLogViews(root: HTMLElement): () => void {
+  const views = [...root.querySelectorAll<HTMLElement>(".chat-log")]
+    .filter((el) => el.scrollTop > 0)
+    .map((el) => ({ el, gap: el.scrollHeight - el.scrollTop - el.clientHeight }));
+  const put = () => {
+    for (const { el, gap } of views) if (el.scrollTop === 0) el.scrollTop = el.scrollHeight - el.clientHeight - gap;
+  };
+  return () => {
+    put();
+    requestAnimationFrame(put);
+  };
+}
+
 /**
  * Phone keyboard: fit the dialog's overlay to the part of the screen the keyboard leaves (visualViewport), so the
  * dialog's own scroll and its pinned buttons stay above the keyboard, and keep the focused field in view.
@@ -66,18 +101,26 @@ export function useKeyboardFit(overlay: RefObject<HTMLElement | null>, box: RefO
         if (at && box.current?.contains(at) && at.matches(FIELD)) at.scrollIntoView({ block: "nearest" });
       }, delay);
     };
+    let open = false;
     const fit = () => {
-      const keyboard = phone.matches && vv.height < window.innerHeight - 40;
-      if (keyboard) {
+      const up = keyboardUp(phone);
+      const restoreLogs = up !== open ? keepChatLogViews(o) : null;
+      open = up;
+      if (up) {
+        // The overlay fills the part of the screen the keyboard leaves and pads on past it: iOS draws a see-through
+        // bar above its keyboard, and the page (with its buttons) showed through there under a shorter overlay.
+        const hidden = screenHeight() - vv.height;
         o.style.top = `${vv.offsetTop}px`;
-        o.style.height = `${vv.height}px`;
         o.style.bottom = "auto";
+        o.style.height = `${screenHeight()}px`;
+        o.style.paddingBottom = `${hidden}px`;
         o.classList.add("kb-open");
         reveal(50);
       } else {
-        o.style.top = o.style.height = o.style.bottom = "";
+        o.style.top = o.style.height = o.style.bottom = o.style.paddingBottom = "";
         o.classList.remove("kb-open");
       }
+      restoreLogs?.();
     };
     // The keyboard slides in after focus; look again once it has settled.
     const onFocus = () => reveal(320);
@@ -110,7 +153,7 @@ export function useViewportFit(page: RefObject<HTMLElement | null>, active: bool
       el.classList.remove("kb-open");
     };
     const fit = () => {
-      if (phone.matches && vv.height < window.innerHeight - 40) {
+      if (keyboardUp(phone)) {
         el.style.height = `${vv.height}px`;
         el.classList.add("kb-open");
         if (window.scrollY) window.scrollTo(0, 0);

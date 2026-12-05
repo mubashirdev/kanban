@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from "react-dom";
 import { api } from "../lib/api";
 import { useLayer } from "../lib/layers";
+import { fieldPopupPlace } from "../lib/sheet";
 import { argQuery, inlineSlashQuery, insertInlineCommand, matchArgs, matchCommands, SLASH_ARGS, slashGroup, slashQuery, sourceLabel, takesArgs, type SlashCommand } from "../features/chat/slashText";
 
 const GAP = 6;
@@ -176,9 +177,7 @@ export function useSlashPicker({ commands, ref, setValue, inline = false, onRun,
     const rect = el.getBoundingClientRect();
     // Descriptions can sit in a narrow panel: wide enough to read what a skill does anyway.
     const width = Math.min(560, window.innerWidth - 16, Math.max(inline ? 380 : 300, rect.width - 24));
-    const style: CSSProperties = { left: Math.min(rect.left + 12, window.innerWidth - width - 8), width };
-    if (rect.top > 300) style.bottom = window.innerHeight - rect.top + GAP;
-    else style.top = rect.bottom + GAP;
+    const style: CSSProperties = { left: Math.min(rect.left + 12, window.innerWidth - width - 8), width, ...fieldPopupPlace(rect, GAP, 340) };
     const row = (i: number, key: string, name: ReactNode, title: string, description: string, tag: string) => (
       <div key={key} id={`${listId}-${i}`} role="option" aria-selected={i === active} className={`slash-item${i === active ? " on" : ""}`}
         onMouseEnter={() => setActive(i)} onClick={() => pick(i, false)}>

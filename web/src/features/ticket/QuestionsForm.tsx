@@ -109,7 +109,10 @@ export function QuestionsForm({ questions, answered, answer, replaced, closed, r
 
   const shownStep = useRef(step);
   useEffect(() => {
-    if (!answered && !replaced && !closed && !replied) root.current?.focus({ preventScroll: true });
+    // Never take the cursor from a field the person is typing in (it closed a phone's keyboard mid-message).
+    const at = document.activeElement;
+    const typing = !!at && !root.current?.contains(at) && at.matches("input, textarea, [contenteditable='true']");
+    if (!answered && !replaced && !closed && !replied && !typing) root.current?.focus({ preventScroll: true });
     // A step on the phone can be shorter than the one before: bring the card's top back into view if it went above.
     const el = root.current;
     const log = el?.closest(".chat-log");
