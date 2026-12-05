@@ -277,7 +277,9 @@ fn own_attention(t: &Tk, s: Option<&Value>, running: bool, o: &Opts) -> Option<A
         return Some(Attention::new("questions", label, since));
     }
     let closed_ask = get_str(t.get("plan"), "reason") == Some(STUCK_ON_QUESTIONS) && ask_closed(t);
-    if t.plan_state() == Some("stuck") && (!o.plan_complete.unwrap_or(false) || t.main) && !closed_ask {
+    // The main ticket's own run ended blocked, failed or stopped: its reply says why, so the card leads there (below).
+    let planner_run = get_str(t.get("plan"), "reason").is_some_and(|r| r.starts_with("the run that plans the steps"));
+    if t.plan_state() == Some("stuck") && (!o.plan_complete.unwrap_or(false) || t.main) && !closed_ask && !planner_run {
         return Some(Attention::new("blocked", "Plan stuck", or_empty(t.get("updatedAt"))));
     }
     if running || t.status == "in_progress" {
@@ -478,6 +480,10 @@ mod tests {
         let at = |t: Value, s: Option<Value>| ticket_attention(&l, &tk(t), s.as_ref(), false, None, &none, &HashSet::new).map(|a| a.label);
         assert_eq!(at(json!({"id": "a", "status": "review", "updatedAt": "u"}), None).as_deref(), Some("Ready for review"));
         assert_eq!(at(json!({"id": "a", "status": "review", "outcome": "stopped", "updatedAt": "u"}), None).as_deref(), Some("Stopped"));
+        // A main ticket whose own run ended blocked leads to that reply, not to a stuck plan.
+        let blocked_main = json!({"id": "a", "status": "review", "main": true, "outcome": "blocked", "updatedAt": "u",
+            "plan": {"state": "stuck", "reason": "the run that plans the steps is blocked"}});
+        assert_eq!(at(blocked_main, None).as_deref(), Some("Blocked"));
         assert_eq!(at(json!({"id": "a", "status": "review", "outcome": "failed"}), None).as_deref(), Some("Run failed"));
         assert_eq!(at(json!({"id": "a", "status": "review", "outcome": "blocked", "capHit": {"capUsd": 5}}), None).as_deref(), Some("Stopped at $5.00 cap"));
         assert_eq!(at(json!({"id": "a", "status": "review"}), Some(json!({"openQuestions": 2}))).as_deref(), Some("Answer 2 questions"));

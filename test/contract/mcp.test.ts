@@ -152,7 +152,7 @@ describe("tickets group", () => {
     const created = await user.call("create_ticket", { title: "Made by MCP", body: "## Goal\nTest it.", tags: ["Post"], mode: "auto" });
     expect(created.isError).toBe(false);
     const id = created.text.match(/(t_\d{8}_\w+)/)![1];
-    expect(created.text).toBe(`Created main ticket ${id} on board ${SLUG} in backlog (auto mode): Made by MCP`);
+    expect(created.text).toBe(`Created ${id} on board ${SLUG} in backlog (auto mode): Made by MCP`);
     expect(await ticket(id)).toMatchObject({ id, title: "Made by MCP", body: "## Goal\nTest it.", status: "backlog", mode: "auto", tags: ["post"] });
 
     const updated = await user.call("update_ticket", { id, title: "Renamed by MCP", tags: [] });

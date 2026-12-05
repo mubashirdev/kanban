@@ -293,6 +293,8 @@ pub async fn prepare(root: &Path, public_port: u16, remote_port: u16) -> Result<
     opts.tools_version = crate::mcp::tools_version();
     // R7b: Claude Code's bundled skills (learned from a run's init event) are kept in Bun's file.
     ckanban_board::chat::commands::use_bundled_file(Some(root.join("claude-commands.json")));
+    // The `/` picker lists Claude Code's own commands (asked from the claude the board runs).
+    ckanban_board::chat::commands::use_claude(&opts.claude_bin);
     let runs = RunLoop::new(RunLoopDeps {
         root: root.to_path_buf(),
         tickets: core.tickets.clone(),

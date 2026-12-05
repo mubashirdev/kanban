@@ -23,14 +23,14 @@ pub fn js_re(src: &str) -> Regex {
     Regex::new(&s).expect("valid regex")
 }
 
-/// Claude Code built-ins that only make sense in its terminal UI: the ticket chat doesn't show them.
+/// Claude Code built-ins that only make sense in its terminal UI: the ticket chat doesn't show them. Built-ins that work
+/// in a board run and print something (/usage, /recap, /init, /mcp…) aren't here: their output shows in the chat.
 pub const TERMINAL_COMMANDS: &[&str] = &[
-    "add-dir", "agents", "auto-mode-setup", "autocompact", "bashes", "bug", "clear", "color", "config", "cost", "doctor",
-    "effort", "exit", "export", "fast", "feedback", "focus", "heapdump", "help", "hooks", "ide", "import", "init", "insights",
-    "install-github-app", "keybindings", "login", "logout", "mcp", "memory", "migrate-installer", "output-style", "permissions",
-    "plugin", "plugins", "privacy-settings", "quit", "recap", "release-notes", "reload-plugins", "reload-skills", "rename",
-    "resume", "rewind", "sandbox", "status", "statusline", "tasks", "terminal-setup", "theme", "todos", "upgrade", "usage",
-    "usage-credits", "extra-usage", "vim",
+    "add-dir", "auto-mode-setup", "autocompact", "bashes", "bug", "clear", "color", "effort", "exit", "export",
+    "fast", "feedback", "focus", "heapdump", "help", "hooks", "ide", "import", "install-github-app", "keybindings",
+    "login", "logout", "memory", "migrate-installer", "output-style", "permissions", "plugin", "plugins",
+    "privacy-settings", "quit", "reload-plugins", "reload-skills", "resume", "rewind", "sandbox", "statusline",
+    "tasks", "terminal-setup", "theme", "todos", "upgrade", "usage-credits", "extra-usage", "vim",
 ];
 
 static COMMAND_NAME: LazyLock<Regex> = LazyLock::new(|| js_re(r"<command-name>\s*/?([^<\s]+)\s*</command-name>"));

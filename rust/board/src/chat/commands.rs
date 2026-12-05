@@ -308,6 +308,11 @@ struct State {
     bundled: Option<Vec<String>>,
     last_init: HashMap<String, String>,
     cache: HashMap<String, (Instant, Vec<SlashCommand>)>,
+    /// The `claude` the board runs; None: Claude Code's own list isn't asked for (tests).
+    claude: Option<String>,
+    /// Claude Code's own command list per folder (its `initialize` answer), and folders being asked now.
+    native: HashMap<String, (Instant, Vec<SlashCommand>)>,
+    asking: HashSet<String>,
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
@@ -315,7 +320,108 @@ static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 /// `useBundledFile`: where bundled skill names are saved (`<data>/claude-commands.json`); set at start.
 pub fn use_bundled_file(file: Option<PathBuf>) {
     let mut s = STATE.lock();
-    *s = State { file, ..Default::default() };
+    let claude = s.claude.take();
+    *s = State { file, claude, ..Default::default() };
+}
+
+/// The `claude` to ask for its own command list (set at start).
+pub fn use_claude(bin: &str) {
+    STATE.lock().claude = Some(bin.to_string());
+}
+
+/// How long Claude Code's own list is kept per folder; how long asking for it may take.
+const NATIVE_CACHE: Duration = Duration::from_secs(600);
+const NATIVE_WAIT: Duration = Duration::from_secs(20);
+
+/// Claude Code's own `/` commands in `cwd`: the commands its `initialize` answer lists for this (headless) mode, with
+/// their descriptions. No model call is made. None when Claude Code doesn't answer in time.
+fn ask_claude(claude: &str, cwd: &str) -> Option<Vec<SlashCommand>> {
+    use std::io::{BufRead, BufReader, Write};
+    let mut child = std::process::Command::new(claude)
+        .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
+        .current_dir(cwd)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let ask = json!({ "type": "control_request", "request_id": "ckanban-commands", "request": { "subtype": "initialize" } });
+    let _ = writeln!(stdin, "{ask}");
+    let stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let Ok(ev) = serde_json::from_str::<Value>(&line) else { continue };
+            if ev.get("type").and_then(Value::as_str) == Some("control_response") {
+                let _ = tx.send(ev);
+                return;
+            }
+        }
+    });
+    let answer = rx.recv_timeout(NATIVE_WAIT).ok();
+    drop(stdin);
+    let _ = child.kill();
+    let _ = child.wait();
+    let list = answer?.pointer("/response/response/commands")?.as_array()?.clone();
+    Some(list.iter().filter_map(native_command).collect())
+}
+
+/// One entry of Claude Code's list as the picker's command. Built-ins count as local: some never echo the message back,
+/// and a message counted as unread would keep the run open.
+fn native_command(c: &Value) -> Option<SlashCommand> {
+    let name = c.get("name")?.as_str()?.to_string();
+    let builtin = c.get("builtin").and_then(Value::as_bool).unwrap_or(false);
+    let ending = c.get("descriptionEnding").and_then(Value::as_str).unwrap_or("");
+    let mut description = c.get("description").and_then(Value::as_str).unwrap_or("").to_string();
+    if let Some(d) = description.strip_suffix(ending).filter(|_| !ending.is_empty()) {
+        description = d.trim_end().to_string();
+    }
+    let hint = c.get("argumentHint").and_then(Value::as_str).unwrap_or("").trim();
+    if !hint.is_empty() {
+        description = format!("{description} · {hint}");
+    }
+    let source = if builtin {
+        "claude"
+    } else if ending.contains("project") {
+        "project"
+    } else if ending.contains("user") {
+        "user"
+    } else {
+        "plugin"
+    };
+    Some(SlashCommand { name, kind: if builtin { "builtin" } else { "skill" }, source, description, local: builtin, hidden: false })
+}
+
+/// The board's own commands first, then Claude Code's (those the board refuses left out).
+fn with_board(native: Vec<SlashCommand>) -> Vec<SlashCommand> {
+    let board: Vec<SlashCommand> = builtins().into_iter().filter(|c| c.source == "board").collect();
+    let taken: HashSet<String> = board.iter().map(|c| c.name.clone()).collect();
+    board.into_iter().chain(native.into_iter().filter(|c| !taken.contains(&c.name) && !is_refused(&c.name))).collect()
+}
+
+/// Claude Code's own list for `cwd` when known; else asks for it in the background (the next call has it).
+fn native_list(cwd: &str) -> Option<Vec<SlashCommand>> {
+    let mut s = STATE.lock();
+    if let Some((at, list)) = s.native.get(cwd)
+        && at.elapsed() < NATIVE_CACHE
+    {
+        return Some(list.clone());
+    }
+    let claude = s.claude.clone()?;
+    if !s.asking.insert(cwd.to_string()) {
+        return None;
+    }
+    let cwd = cwd.to_string();
+    std::thread::spawn(move || {
+        let got = ask_claude(&claude, &cwd);
+        let mut s = STATE.lock();
+        s.asking.remove(&cwd);
+        if let Some(list) = got.filter(|l| !l.is_empty()) {
+            s.native.insert(cwd, (Instant::now(), with_board(list)));
+        }
+    });
+    None
 }
 
 fn bundled_skills(s: &mut State) -> Vec<String> {
@@ -331,8 +437,12 @@ fn bundled_skills(s: &mut State) -> Vec<String> {
     b
 }
 
-/// `listCommands`: everything `/` can run in `cwd` (hidden skills left out), kept 30 s per folder. Blocking.
+/// `listCommands`: everything `/` can run in `cwd`: Claude Code's own list once it answered (see `native_list`), until
+/// then the folder scan (hidden skills left out, kept 30 s per folder). Blocking.
 pub fn list_commands(cwd: &str, projects: &[String]) -> Vec<SlashCommand> {
+    if let Some(list) = native_list(cwd) {
+        return list;
+    }
     {
         let s = STATE.lock();
         if let Some((at, list)) = s.cache.get(cwd)
