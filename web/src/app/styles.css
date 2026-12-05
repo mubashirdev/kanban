@@ -176,6 +176,7 @@
   --z-float: 100;
   --z-toast: 120;
   --z-tip: 200;
+  --z-status-strip: 2147483647;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 /* Phones: the smallest text is 12px. */
@@ -6007,4 +6008,17 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 @media (pointer: coarse) {
   .icon-btn.pin-toggle { width: var(--tap); height: var(--tap); }
   .head-cost, .composer-foot.one-row .ctx-chip { min-height: var(--tap); }
+}
+
+/* Installed iPhone app: iOS 26+ blurs the top of the page under the status bar unless a fixed, full-width box
+   with a background colour covers the top edge. This strip is that box: WebKit reads its colour, and the text
+   clip on an empty element paints nothing. It must stay above everything and be taller than 10px.
+   https://zenn.dev/uakihir0/articles/260920-ios27-pwa-blur */
+.status-strip { display: none; }
+@supports (-webkit-touch-callout: none) {
+  :root[data-standalone] .status-strip {
+    display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--sp-4);
+    background-color: var(--surface); -webkit-background-clip: text; background-clip: text;
+    z-index: var(--z-status-strip); pointer-events: none;
+  }
 }

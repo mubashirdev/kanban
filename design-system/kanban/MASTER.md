@@ -167,6 +167,7 @@ The draft's proposal (modal 80, toast 100) didn't match the real stacking: menus
 | `--z-float` | 100 | Fixed popovers placed by JS; the phone menu sheet is `calc(var(--z-float) + 10)` |
 | `--z-toast` | 120 | Toasts |
 | `--z-tip` | 200 | Tooltips |
+| `--z-status-strip` | 2147483647 | The invisible strip that stops the iPhone status bar blur in the installed app; above everything |
 
 Small numbers (0 to 7) only order parts inside one component (a resize handle over its panel) and stay raw. `bun run test` rejects any other raw `z-index` in `styles.css` (10 or more must be a `--z-*` token).
 
