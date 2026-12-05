@@ -1,0 +1,206 @@
+// An animated avatar for Claude, the user or a teammate, at any size: a 3D animal (three/) on its round tile, with the
+// mood ring and corner badge over it (AvatarFrame.tsx). Small faces play the baked loop of their mood (an image strip
+// moved by a CSS transform, so the browser plays it off the main thread; no canvas per face); `live` faces (the editor's
+// preview, the chat's working row) draw the 3D animal live, turning to the pointer. The flat animal (animals.ts, inline
+// SVG with CSS motion) shows while a loop is being made and whenever 3D can't run. All motion is still under
+// prefers-reduced-motion and paused by data-still (styles.css .av, .av3). Decorative (aria-hidden): callers say the
+// state in words next to it. useAvatar gives the look to draw for a name: the user's saved choice (shared by every
+// board) or the default.
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { req } from "../../lib/api";
+import { animalMarkup } from "./animals";
+import { AvatarOverlay, AvatarTileSvg, MoodRing, TileFill } from "./AvatarFrame";
+import { avatarFor, avatarKey, claudeName, cleanAvatarLook, type AvatarLook, type AvatarMood, type AvatarWho, type SavedAvatars } from "./avatarLook";
+import { startEngine, usePicture, useSupport3D } from "./face3d";
+import { faceShow, stripStyle } from "./face3dPlan";
+import type { LiveView } from "./three/avatar3d";
+
+export interface AvatarFaceProps {
+  /** The animal and tile (avatarFor / useAvatar give it for a name). */
+  look: AvatarLook;
+  mood?: AvatarMood;
+  /** Square, in px. Below 24 the corner badge is left out. */
+  size?: number;
+  className?: string;
+  /** Draw the 3D animal live (it follows the pointer, blinks, hops when done). Only for one or two big faces on a
+   *  screen: every other face plays its baked loop. */
+  live?: boolean;
+}
+
+/** One avatar. Decorative: put the state in words next to it. */
+export function AvatarFace({ look: raw, mood = "idle", size = 40, className, live = false }: AvatarFaceProps) {
+  // A look from anywhere (an old cache, a hand-made object) still draws: unknown fields fall back to Claude's default.
+  const look: AvatarLook = { ...avatarFor("claude"), ...cleanAvatarLook(raw) };
+  const support = useSupport3D();
+  // A live face shows the flat animal for the moment before its first live picture, rather than baking a big strip.
+  const strip = usePicture(look.animal, mood, size, !live);
+  if (live && faceShow({ support, live, liveOn: true, hasStrip: false }) === "live") {
+    return <LiveFace look={look} mood={mood} size={size} className={className} strip={strip} />;
+  }
+  return faceShow({ support, live: false, liveOn: false, hasStrip: !!strip }) === "strip"
+    ? <StripFace look={look} mood={mood} size={size} className={className} strip={strip!} />
+    : <FlatFace look={look} mood={mood} size={size} className={className} />;
+}
+
+interface FaceProps {
+  look: AvatarLook;
+  mood: AvatarMood;
+  size: number;
+  className?: string;
+}
+
+/** The flat animal: inline SVG with CSS motion. */
+function FlatFace({ look, mood, size, className }: FaceProps) {
+  // The gradient id is this face's own: a shared one would resolve to the first copy on the page, which may sit in a
+  // hidden panel and then draws nothing.
+  const id = `avg${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <svg className={`av ${mood}${className ? ` ${className}` : ""}`} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <TileFill tile={look.tile} id={id} />
+      {/* Fixed artwork built in animals.ts from the known animal and mood only (no text from anywhere else). */}
+      <g className="head" dangerouslySetInnerHTML={{ __html: animalMarkup(look.animal, mood) }} />
+      <MoodRing mood={mood} size={size} />
+    </svg>
+  );
+}
+
+/** The face's size as --av (styles.css .av3), not an inline width: a slot rule such as `.turn-av .av` (the phone's
+ *  24 px chat turn) still wins over it, as it does over the flat face's width attribute. */
+const sizeVar = (size: number) => ({ "--av": `${size}px` }) as CSSProperties;
+
+/** The 3D animal from a baked strip: the tile, the strip in the round clip, the ring and badge. */
+function StripFace({ look, mood, size, className, strip }: FaceProps & { strip: string }) {
+  return (
+    <span className={`av av3 ${mood}${className ? ` ${className}` : ""}`} style={sizeVar(size)} aria-hidden="true">
+      <AvatarTileSvg tile={look.tile} size={size} />
+      <span className="av3-clip"><StripImg mood={mood} strip={strip} /></span>
+      <AvatarOverlay mood={mood} size={size} />
+    </span>
+  );
+}
+
+function StripImg({ mood, strip }: { mood: AvatarMood; strip: string }) {
+  // key: a new mood starts its clip from the first frame (done hops once on arrival).
+  return <img key={`${mood}|${strip}`} className="av3-strip" src={strip} alt="" draggable={false} style={stripStyle(mood)} />;
+}
+
+/** The live 3D animal: the shared 3D context draws into this face's canvas every frame while it is on screen. Until
+ *  the first live picture is drawn the strip (or the flat animal) shows; if 3D can't run, the flat face replaces it. */
+function LiveFace({ look, mood, size, className, strip }: FaceProps & { strip: string | null }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<LiveView | null>(null);
+  const latest = useRef({ animal: look.animal, mood });
+  latest.current = { animal: look.animal, mood };
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let dead = false;
+    void startEngine().then((m) => {
+      if (dead) return;
+      const v = m && canvas.current ? m.liveView(canvas.current, latest.current) : null;
+      view.current = v;
+      setOn(!!v);
+    });
+    return () => {
+      dead = true;
+      view.current?.destroy();
+      view.current = null;
+    };
+  }, []);
+  useEffect(() => view.current?.set({ animal: look.animal, mood }), [look.animal, mood, on]);
+  if (on === false) return strip ? <StripFace look={look} mood={mood} size={size} className={className} strip={strip} /> : <FlatFace look={look} mood={mood} size={size} className={className} />;
+  return (
+    <span className={`av av3 live ${mood}${className ? ` ${className}` : ""}`} style={sizeVar(size)} aria-hidden="true">
+      <AvatarTileSvg tile={look.tile} size={size} />
+      <span className="av3-clip">
+        <canvas ref={canvas} className="av3-live" />
+        {!on && (strip ? <StripImg mood={mood} strip={strip} /> : <FlatFace look={look} mood={mood} size={size} className="av3-wait" />)}
+      </span>
+      <AvatarOverlay mood={mood} size={size} />
+    </span>
+  );
+}
+
+// ---- Saved choices: one copy for the page, loaded once, changed at once on a pick and confirmed by the server ----
+
+let saved: SavedAvatars | null = null;
+let loading: Promise<void> | null = null;
+/** Counts changes, so only the newest one's answer is shown (an older answer arriving late would undo a newer pick). */
+let changes = 0;
+const listeners = new Set<() => void>();
+const publish = (next: SavedAvatars) => {
+  saved = next;
+  for (const f of listeners) f();
+};
+
+/** Loads the saved choices (once per page; again with force). Failure leaves the defaults showing. */
+export function loadAvatars(force = false): Promise<void> {
+  if (!loading || force) {
+    loading = req<SavedAvatars>("GET", "/api/avatars").then((v) => publish(v && typeof v === "object" ? v : {}), () => {
+      loading = null;
+    });
+  }
+  return loading;
+}
+
+/** Shows `next` everywhere at once, then sends the change. On failure the choices as they were come back (and are
+ * reloaded from the server) and the error is thrown for the caller to say so. */
+async function change(next: SavedAvatars, send: () => Promise<SavedAvatars>): Promise<SavedAvatars> {
+  const before = saved ?? {};
+  const n = ++changes;
+  publish(next);
+  try {
+    const stored = await send();
+    if (n === changes) publish(stored && typeof stored === "object" ? stored : {});
+    return stored;
+  } catch (e) {
+    if (n === changes) {
+      publish(before);
+      void loadAvatars(true);
+    }
+    throw e;
+  }
+}
+
+/** Saves the user's choice for "claude", "you" or a teammate (every board). Returns the choices as stored. */
+export function saveAvatar(who: AvatarWho, look: AvatarLook): Promise<SavedAvatars> {
+  const key = avatarKey(who), cur = saved ?? {};
+  const body = { animal: look.animal, tile: look.tile };
+  return change({ ...cur, [key]: { ...(cur[key] ?? {}), ...body } }, () => req<SavedAvatars>("PUT", `/api/avatars/${encodeURIComponent(key)}`, body));
+}
+
+/** Saves the name shown in place of "Claude" (every board); "" goes back to "Claude". Returns the choices as stored. */
+export function saveClaudeName(name: string): Promise<SavedAvatars> {
+  const cur = saved ?? {};
+  const { name: _, ...rest } = cur.claude ?? {};
+  return change({ ...cur, claude: name ? { ...rest, name } : rest }, () => req<SavedAvatars>("PUT", "/api/avatars/claude/name", { name }));
+}
+
+/** Drops the saved choice: the default look comes back (Claude's name stays). */
+export function resetAvatar(who: AvatarWho): Promise<SavedAvatars> {
+  const key = avatarKey(who), cur = saved ?? {};
+  const { [key]: old, ...rest } = cur;
+  const name = key === "claude" && old?.name;
+  return change(name ? { ...rest, claude: { name } } : rest, () => req<SavedAvatars>("DELETE", `/api/avatars/${encodeURIComponent(key)}`));
+}
+
+/** Every saved choice (empty until loaded); re-renders when one changes. */
+export function useSavedAvatars(): SavedAvatars {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    listeners.add(f);
+    void loadAvatars();
+    return () => void listeners.delete(f);
+  }, []);
+  return saved ?? {};
+}
+
+/** The look to draw for "claude", "you", a teammate name or handle, or a huddle participant. */
+export function useAvatar(who: AvatarWho): AvatarLook {
+  return avatarFor(who, useSavedAvatars());
+}
+
+/** The name the board shows for Claude (the user's choice, else "Claude"); re-renders when it is saved. */
+export function useClaudeName(): string {
+  return claudeName(useSavedAvatars());
+}

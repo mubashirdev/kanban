@@ -6,22 +6,33 @@
 
 <p align="center"><b>Kanban for Claude Code.</b> Drop a ticket into Ready and a headless Claude Code session picks it up, does the work and moves it to Review, with a GitHub PR when it changed code.</p>
 
+<p align="center"><a href="https://ckanban.dev/"><b>Website</b></a> · <a href="docs/features.md">Features</a> · <a href="docs/faq.md">FAQ</a> · <a href="CHANGELOG.md">Changelog</a></p>
+
+<p align="center">
+  <a href="https://www.producthunt.com/products/ckanban?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-ckanban"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1300227&amp;theme=light&amp;t=1793521731002" alt="ckanban on Product Hunt" width="250" height="54"></a>
+  <a href="https://buymeacoffee.com/leoawesome"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+</p>
+
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/board-dark.webp">
-    <img src="docs/assets/screenshots/board.webp" alt="The ckanban board: Backlog, Planning, In Progress, Review and Done columns with tickets Claude is working on">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/board-dark.gif">
+    <img src="docs/assets/board.gif" alt="The ckanban board in motion: the board with working cards and their avatars, a Planning ticket where Claude asks questions, a feature's Tasks tab and its chat with short task cards">
   </picture>
 </p>
 
 ## What it does
 
-- 🤖 **Tickets run by headless Claude.** Move a card to Ready and a `claude -p` session works it in its own copy of the folder, up to 5 at once per board. No git? It works in the folder itself and lists what changed.
+- 🤖 **Tickets run by headless Claude.** Move a card to Ready and a `claude -p` session works it in its own copy of the folder, with no limit on how many run at once. No git? It works in the folder itself, one ticket at a time, and lists what changed.
 - 💬 **Planning chat.** Claude interviews you with a clickable question form, draws HTML mockups for UI work and proposes a clear ticket. *Apply & start work* is one click.
-- 🗺️ **Plans.** Split a big ticket into child tickets that run unattended in dependency order; Claude is only woken when one needs it.
+- 🗺️ **Features and tasks.** Talk to one main ticket; it splits the work into tasks that run unattended in order and report back as short cards in its chat, with a *Tasks* tab that shows where things stand. Bigger work can hold sub-features with their own card, and schedules and automations can drop each run into a feature instead of a new card.
 - 🗣️ **Huddles.** A team of Claude teammates (reviewer, QA, researcher, UX critic, facilitator, ...) discuss one ticket in a shared room, tag each other and pin findings, with a budget you set. While you're away, Claude starts a review huddle on its own before landing ⭐ Important or risky work.
 - ⏰ **Follow-ups and scheduled jobs.** Claude comes back to a ticket by itself when work waits on someone ("check for a reply every morning"), and can start a ticket or run a command at a set time.
-- 📎 **Files and tags.** Attach PDFs, Office, text and code files, preview them in Outputs, tap a file name in the chat to open it. Tag tickets and filter the board by tag.
-- 💡 **Help me understand.** Ask what happened while you were away, have the changes explained, get a reply in simpler words, or turn your corrections into project rules.
+- 🙂 **Avatars and a name for Claude.** Claude and every teammate get an animal avatar whose eyes show when they think, work, wait on you or finish. Pick each one's animal and tile colour, and give Claude a name the whole board uses.
+- 📱 **Built for your phone too.** A Board tab with five column tabs and one search button, a full-screen chat with a *Your turn* bar, a Tasks tab, and *Messages* that groups routine waits and only interrupts you for urgent ones (also on Telegram).
+- 🌐 **Board browsers.** Chromes the board starts for each set of logins (say, two WhatsApp accounts), with a sign-in check, an alert when one is logged out, and sign-in again from your phone.
+- 💬 **Ask Claude without a ticket.** Quick chats from the *Ask* tab on your phone or the *Claude* button on your computer, the same saved chats on both. *Make ticket* turns one into a ticket.
+- 📎 **Files and tags.** Attach PDFs, Office, text and code files, preview them in Outputs, tap a file name in the chat to open it. Tag tickets and filter the board by tag with the *Tags* chip.
+- 💡 **Help me understand.** Ask what happened while you were away, have the changes explained, or get a reply in simpler words. The board learns from your repeated corrections on its own, with *Undo* in *Team → Learned*.
 - ✅ **Review with PR checks.** See the diff, comment on lines, watch the PR's checks on the card, send failures back to Claude, or **Merge & done**.
 - 👥 **Team tab.** Your teammates, their prompts and the notes they've learned, for every board or just one.
 - ⌘ **`⌘K` everywhere.** Jump to any ticket on any board by title, description, result or PR number, or run any action.
@@ -33,16 +44,18 @@ All data lives in plain files under `~/.claude-kanban/`.
 You need [Claude Code](https://claude.com/claude-code) installed and logged in. `git` is optional: with it each ticket gets its own copy of the folder. For PRs, also install `gh` and run `gh auth login`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/leoawesome/kanban/main/install.sh | bash
+curl -fsSL https://ckanban.dev/install | bash
 ```
 
 This downloads one self-contained binary to `~/.local/bin/ckanban` (no Bun/Node needed), starts it as a background service that launches at login, and opens http://localhost:7777.
+
+Or, if you have Node: `npx ckanban` does the same. After that, `npx ckanban` opens the board.
 
 Or paste this into Claude Code (or any coding assistant with a terminal):
 
 ```text
 Install ckanban for me by following
-https://raw.githubusercontent.com/leoawesome/kanban/main/docs/install-ai.md
+https://raw.githubusercontent.com/leoawesome/ckanban/main/docs/install-ai.md
 ```
 
 Then open the board switcher (top left) → **New board…**, pick a folder you've used Claude Code in, and create a ticket.
@@ -55,13 +68,20 @@ Then open the board switcher (top left) → **New board…**, pick a folder you'
 
 | | |
 |---|---|
-| **One chat per ticket**, like the terminal: steer it while it runs.<br><img src="docs/assets/screenshots/ticket-chat.webp" alt="A ticket drawer: details and description on the left, Claude's chat on the right"> | **Planning**: Claude interviews you before it starts.<br><img src="docs/assets/screenshots/planning.png" alt="A Planning ticket: Claude asks questions in a clickable form with a recommended option"> |
-| **Plans** run child tickets in order, unattended.<br><img src="docs/assets/screenshots/plan.webp" alt="The Plan tab: 13 of 14 child tickets done, with their dependencies"> | **Huddles**: teammates discuss, pin findings and stay on budget.<br><img src="docs/assets/screenshots/huddle.webp" alt="The Huddle tab: a facilitator's ranked list in the feed, the brief, participants with cost and pinned findings"> |
-| **Team**: teammates, their prompts and saved notes.<br><img src="docs/assets/screenshots/team.webp" alt="The Team tab in the dock: built-in teammates and the facilitator's prompt and notes"> | **`⌘K`** finds tickets by title, description, result or PR.<br><img src="docs/assets/screenshots/command-bar.webp" alt="The command bar matching 'spend limit' in a ticket's description, with a snippet"> |
+| **One chat per ticket**, like the terminal: steer it while it runs.<br><img src="docs/assets/screenshots/ticket-chat.webp" alt="A main ticket: Where we are on the left, the chat with short cards for finished tasks on the right"> | **Planning**: Claude interviews you before it starts.<br><img src="docs/assets/screenshots/planning.webp" alt="A Planning ticket: Claude asks two questions in a clickable form with a recommended option"> |
+| **Tasks**: a main ticket's tasks run in order, unattended.<br><img src="docs/assets/screenshots/tasks.webp" alt="A main ticket's Tasks tab: 2 of 5 done, what runs now and next, and each task with its model, effort and status"> | **Huddles**: teammates discuss, pin findings and stay on budget.<br><img src="docs/assets/screenshots/huddle.webp" alt="The Huddle tab: a facilitator's ranked list in the feed, the brief, participants with cost and pinned findings"> |
+| **Avatars**: pick an animal and a name for Claude.<br><img src="docs/assets/screenshots/avatars.webp" alt="The avatar editor: the list of bots, and Claude named Juno with its animal, tile colour and mood previews"> | **Schedules**: On, Paused and Finished, with a switch each.<br><img src="docs/assets/screenshots/schedules.webp" alt="The Schedules window: two schedules on, one paused, one finished"> |
+| **Team**: teammates, their prompts and saved notes.<br><img src="docs/assets/screenshots/team.webp" alt="The Team panel beside the board: Claude and the built-in teammates with their avatars, and the coordinator's prompt"> | **`⌘K`** finds tickets by title, description, result or PR.<br><img src="docs/assets/screenshots/command-bar.webp" alt="The command bar matching 'checkout' in ticket titles and a description, with a tag filter action"> |
+
+On a phone:
+
+| Board | Chat | Tasks |
+|---|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/phone-board-dark.webp"><img src="docs/assets/screenshots/phone-board.webp" width="260" alt="Phone Board tab: five column tabs with counts, In Progress open with three working cards"></picture> | <img src="docs/assets/screenshots/phone-chat.webp" width="260" alt="Phone chat screen: title with status in words, task cards and the message box"> | <img src="docs/assets/screenshots/phone-tasks.webp" width="260" alt="Phone Tasks tab: 2 of 5 done, now and next, and the task list"> |
 
 ## More features
 
-Inbox of everything waiting on you, Changes tab with line comments, per-ticket folder setup (`.env` copy, install only when needed), auto-continue after a usage limit, one-click session recovery, schedules on a cron and one-time jobs, add-on tickets, a brief of related past tickets for every run, prompt snippets, terminal & files panel, MCP connections, branching a ticket, and keyboard shortcuts for nearly everything.
+Inbox of everything waiting on you, Changes tab with line comments, per-ticket folder setup (`.env` copy, install only when needed), auto-continue after a usage limit, one-click session recovery, schedules on a cron and one-time jobs, follow-up work on a finished ticket without leaving its chat, a brief of related past tickets for every run, prompt snippets, terminal and files panel, MCP connections, automations that turn new items from a service into tickets ([details](docs/automations.md)), shared devices, rewinding a ticket chat, pinned tickets at the top of a column, a Context ring that shows how full Claude's memory of a chat is, a key paste box so you never paste API keys into a chat, quick chat keys, a Schedules window with On, Paused and Finished, a Done column that loads 20 cards at a time, model and effort in the New ticket form, boards with thousands of tickets that stay fast, ultracode with a live view of its helper agents, a note when a long chat has gone cold and what the next message costs, moving a ticket to another board, several PRs per ticket, a spending cap per run, a light or dark theme, branching a ticket, and keyboard shortcuts for nearly everything.
 
 Every feature in detail: **[docs/features.md](docs/features.md)**. What changed in each release: **[CHANGELOG.md](CHANGELOG.md)**.
 
@@ -69,17 +89,19 @@ Every feature in detail: **[docs/features.md](docs/features.md)**. What changed 
 
 ```bash
 ckanban update      # get the latest release (the board also shows a banner when one is out)
-ckanban restart     # restart the background service once active runs finish (--now: at once)
+ckanban restart     # restart the background service once nothing is running (--now: at once)
 ckanban open        # open the board
 ckanban remote on   # open the board from your phone over Tailscale (off / status too)
-ckanban uninstall   # stop and remove the service (your boards in ~/.claude-kanban stay)
+ckanban uninstall   # stop and remove the service, turn off phone access, remove ckanban from Claude Code and Codex (your boards in ~/.claude-kanban stay)
 ```
+
+`ckanban --help` lists every command, including `ckanban ticket ...` to work the board from a terminal.
 
 It runs in the background and survives restarts ([details](docs/features.md#runs-in-the-background-survives-restarts)). Logs: `~/.claude-kanban/daemon.log`. If `ckanban` isn't found, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc`.
 
 ## On your phone
 
-With [Tailscale](https://tailscale.com/download) on your Mac and phone (same account, MagicDNS and HTTPS certificates on for the tailnet), run `ckanban remote on` or use **⋯ → Phone access**. You get `https://<your-mac>.<tailnet>.ts.net` and a QR code. On a phone the board opens on **Now** (what needs you, what runs, what's being planned); tickets open full screen. Add it to the Home Screen to use it like an app. Turn on **Notifications → This phone** to get a notification on the phone when a ticket needs you, no extra app needed. *More* shows your Claude plan usage and today's spend.
+With [Tailscale](https://tailscale.com/download) on your Mac and phone (same account, MagicDNS and HTTPS certificates on for the tailnet), run `ckanban remote on` or use **⋯ → Phone access**. You get `https://<your-mac>.<tailnet>.ts.net` and a QR code. On a phone the board opens on **Now** (what needs you, what runs, what's being planned, and your *Messages*); the **Board** tab shows one column at a time under five column tabs, and tickets open full screen with *Chat*, *Tasks* and *Outputs* tabs. Add it to the Home Screen to use it like an app. Turn on **Notifications → This phone** to get a notification on the phone when a ticket needs you, no extra app needed. *More* shows your Claude plan usage and today's spend.
 
 ## Use the board from Claude Code / Codex
 
@@ -97,37 +119,58 @@ Runs use `--permission-mode bypassPermissions`: Claude can execute any command i
 
 The server binds to `127.0.0.1` only and rejects requests with a non-localhost `Host` or cross-site `Origin`, so other websites cannot drive it.
 
-Phone access (`ckanban remote on`) uses `tailscale serve`, which reaches only devices on your tailnet (never Tailscale Funnel, never public). Serve points at a separate loopback port (the board port + 1) where every request is treated as coming from the tailnet: it must use the `*.ts.net` name and come from the Tailscale login that turned it on (the `Tailscale-User-Login` header `tailscale serve` sets). Phone access can only be turned on or off on the Mac, and board runs can't change it. `ckanban remote off` turns it off again.
+Phone access (`ckanban remote on`) uses `tailscale serve`, which reaches only devices on your tailnet (never Tailscale Funnel, never public). Serve points at a separate loopback port (the board port + 1) where every request is treated as coming from the tailnet: it must use the `*.ts.net` name and come from the Tailscale login that turned it on (the `Tailscale-User-Login` header `tailscale serve` sets). Phone access can only be turned on or off on the Mac; the board's *Phone access* button refuses board runs, but runs have full access to your Mac, so they could still run `ckanban remote on`. Even then, only your own Tailscale login gets in. `ckanban remote off` turns it off again.
+
+## FAQ
+
+Short answers on what runs where, what leaves your Mac, phone access, cost and uninstalling: **[docs/faq.md](docs/faq.md)**.
+
+- **Where does it listen?** Only on your Mac, at http://localhost:7777. Phone access is off until you turn it on, and then only your own Tailscale devices can reach it.
+- **What leaves my machine?** Your code goes to Anthropic through your own Claude Code. ckanban adds an update check, your plan usage and GitHub calls through `gh`; nothing else unless you turn it on.
+- **What does it cost?** Nothing. It's MIT licensed and runs on your own Claude plan; each card shows what its runs cost.
 
 ## Development
 
-Requires [Bun](https://bun.sh) ≥ 1.3.5 (the embedded terminal uses Bun's built-in PTY; on older Bun everything else works and the terminal says to upgrade).
+The server, CLI and MCP server are the Rust binary `ckanban-rs` (`rust/`, [rust/README.md](rust/README.md)); Bun only builds the web page and runs the tests. Requires Rust (rustup; the version is pinned in `rust-toolchain.toml`) and [Bun](https://bun.sh).
 
 ```bash
 bun install && (cd web && bun install)
-bun run test           # server tests, files in parallel (use a fake claude binary)
-bun run build:web      # build the UI into web/dist
-bun run dev            # API + UI on :7777 from source
-cd web && bun run dev  # Vite dev server with /api proxy
-bun run build:bin      # standalone binaries in dist/ (UI embedded)
+scripts/build-rust.sh  # build the server: rust/target/release/ckanban-rs
+bun run build:web      # build the UI into web/dist (the server serves it)
+bun run test           # the contract tests (through the Rust server), UI and script tests, in parallel (a fake claude binary)
+bun run test --related # only the tests your changes can affect
+cd rust && ~/.cargo/bin/cargo test   # the Rust unit tests
+bun run dev            # build the server, then API + UI on :7777 from source
+cd web && bun run dev  # Vite dev server with /api proxy (view only: changes need :7777)
 ```
 
-`bun run test` runs test files side by side (`bun test --parallel`), slowest first using `test/timings.json`; refresh that file with `bun run test:timings` after adding or splitting slow test files. `bun test test/<file>` runs one file.
+`bun run test` builds the Rust server first (`scripts/build-rust.sh`; a no-op when nothing in `rust/` changed, minutes the first time in a fresh copy) and runs test files side by side (`bun test --parallel` through `scripts/test.ts`: at most two suites run at once on one machine, a later one waits for a free slot, and two at once share the cores; `CKANBAN_TEST_SLOTS` and `CKANBAN_TEST_WORKERS` change that), slowest first using `test/timings.json`; refresh that file with `bun run test:timings` after adding or splitting slow test files. `bun test <path>` runs one file. `test/contract/` holds the outside-in tests of the server (checked against [contracts/](contracts/)); UI unit tests sit next to the code in `web/src/`. Each folder in `web/src/` and `rust/` has a short `README.md`; `CLAUDE.md` lists them under "Where things live".
 
-Run from source as the daemon: `bun src/cli.ts install`. Data layout and env overrides: [docs/features.md](docs/features.md#data-layout).
+A full `bun run test` that passes remembers the exact code it tested; running it again on the same code (docs aside) says so and stops at once, and `--force` runs it anyway. `bun run test --related` runs only the test files that import a file changed since the branch left main (committed or not), plus the tests that use a changed fixture in `test/fixtures/` (by name, or through a helper in `test/`), every contract test when anything in `rust/` changed, and everything when shared setup changes (`package.json`, `test/preload.ts`, the runner, `scripts/build-rust.sh`); related and single-file runs start at once instead of waiting for a full run's slot: use it while building and as a task's landing check; a feature (main ticket) gets one full run after its last task lands, and a ticket on its own runs it in full before landing. Both live in `scripts/test-plan.ts`.
+
+Run from source as the daemon: `rust/target/release/ckanban-rs install`. Data layout and env overrides: [docs/features.md](docs/features.md#data-layout).
+
+### Speed check (on demand)
+
+`bun run speedcheck` checks how the board holds up on a big board, with no AI and nothing touching your real board. Run it when the board feels slow, to find why, and again to check a fix; it is never part of `bun run test`, CI or a release. It copies this checkout (uncommitted changes too) into `/tmp`, builds its web page (and this checkout's Rust server), fills a temp data folder with a 10,000-ticket board (long chats, huddles, jobs, old run logs), starts the Rust server on it on free ports with a fake `claude`, and drives headless Chrome at 1280x800 and 390x844: first load, Done column scroll and a fast-scroll crash check, a 6,250-entry chat, search, ⌘K, a drag and a 300-task feature. It prints each step's time against a limit, the daemon's `[lag]` freezes and any page crash, then deletes everything (also on Ctrl-C). It takes about 3 to 4 minutes and needs Google Chrome (or `CHROME_PATH`). Options: `--tickets 3000`, `--only desktop|phone`, `--keep` (keep the temp folder), `--shots` (a screenshot per step). Files: `scripts/speedcheck/`.
 
 ### Releasing
 
-Move the `## Unreleased` notes in [CHANGELOG.md](CHANGELOG.md) under `## [X.Y.Z] - <date>`, bump `version` in `package.json`, commit, then:
+Move the `## Unreleased` notes in [CHANGELOG.md](CHANGELOG.md) under `## [X.Y.Z] - <date>`, add a fresh empty `## Unreleased` and the compare link at the bottom, bump `version` in `package.json`, commit `chore: release vX.Y.Z` and push, then:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-GitHub Actions takes the release notes from that CHANGELOG section, runs the tests, builds `ckanban-darwin-arm64` / `ckanban-darwin-x64` with the UI embedded, and publishes a GitHub Release. Users get it with `ckanban update`.
+GitHub Actions takes the release notes from that CHANGELOG section, runs the tests, builds `ckanban-darwin-arm64` / `ckanban-darwin-x64` with `bun scripts/build-bin.ts vX.Y.Z` (the web page, then the Rust server for each Mac chip with the page built into the binary), signs and notarizes them, and publishes a GitHub Release with `SHA256SUMS` and the `npx ckanban` installer. It stops early if CHANGELOG has no section for the version. Users get it with `ckanban update`. To try a release build locally: `bun scripts/build-bin.ts v0.0.0-test --arch arm64` writes `dist/ckanban-darwin-arm64`, which runs from any folder.
 
 Design: `docs/superpowers/specs/2026-09-29-claude-kanban-design.md`.
 
 ---
+
+<p align="center">
+  ckanban is free and open source. If it saves you time, a coffee keeps it going ☕<br><br>
+  <a href="https://buymeacoffee.com/leoawesome"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+</p>
 
 Made by Leo. MIT License, see [LICENSE](LICENSE).

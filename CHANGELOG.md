@@ -4,6 +4,275 @@ What changed in each ckanban release. Get the latest with `ckanban update`.
 
 ## Unreleased
 
+## [0.21.0] - 2026-12-04
+
+### Updates
+- *Update now* on the board installs a new release with one click and shows its progress in the banner.
+- After an update or `ckanban restart`, the board restarts at the first moment nothing is running, so no ticket gets cut off. A *Restart now* button restarts at once if you'd rather not wait.
+- Updates are checked more strictly: the download must be signed by the ckanban release team, come over https and stay within a size limit.
+
+### Tickets and tasks
+- A ticket that splits work into tasks keeps short research notes, and each task reads them first, so tasks don't look the same things up again.
+- A small job now runs as one Claude session from start to finish instead of a planner plus a task, so it costs less (in a live test a one-line change cost $0.32). You can still say "split it into tasks" or "do it in one session".
+- When Claude's latest chat message waits on you, it can offer up to 3 quick reply buttons. One tap sends the reply, with 5 seconds to undo.
+
+### Fixed
+- Artifact updates finish again when Claude publishes them with its newer publishing tool.
+- An automation check saves what it found before it marks itself done.
+- If you already opened a ticket after its work was done, a new wait on it starts as opened and no longer sends you reminders.
+
+## [0.20.0] - 2026-12-04
+
+### Avatars
+- Claude, you and every teammate can each pick one of 12 small 3D animals and a tile colour in a new avatar editor. The faces react to what is happening and follow your pointer, and fall back to flat animals where 3D can't run.
+- Claude's fox sits on a light cream circle, so it stands out in light and dark.
+
+### Chats and questions
+- *Send anyway* on an old, long chat now carries on in that chat instead of starting a fresh one. *Send in a fresh chat* still starts fresh.
+- Questions forms are smoother: from a preview you can go back to the chat or pick an answer right there, a chip shows when a form waits for you, a phone shows one question at a time, and your answers read more clearly.
+- If you type a reply instead of filling in a form, the form closes and says so, and Claude asks again if it still needs the answers. A form that points to a missing mockup says it is missing.
+
+### Tickets, jobs and schedules
+- A scheduled or Ready run can move its own card to Done when it ends well, if its instructions say so.
+- Deleting a ticket no longer cancels the one-time jobs it scheduled. The delete card lists them and offers to cancel them too.
+- A feature plan marked stuck starts again by itself once nothing waits on you, so the red *Plan stuck* card only shows when you must act.
+
+### Fixed
+- A ticket whose pull request is merged stays out of Done while it still waits on you (questions, a form or a proposal).
+- Opening a ticket settles the alerts sent before it, so reminders don't repeat them. The message page says when you opened the ticket, and Back from a notification returns to the page you were on.
+- A failed command job from a deleted ticket still sends its alert, and the guard against endless job chains holds through deleted tickets.
+- Clicking Chrome in the Dock opens your own Chrome again when a board browser is running in the background. Board browsers now run from their own copy of Chrome, made one at a time so browsers starting together don't spoil it.
+
+## [0.19.1] - 2026-11-23
+
+Version 0.19.0 was never published (its build failed); 0.19.1 is the same release.
+
+### Faster, steadier board
+- The board's server now runs as one native Mac program instead of on Bun. It starts faster, stays responsive on boards with thousands of tickets, and `ckanban update` swaps in the new program for you. Your data folder stays exactly as it was.
+- Mac downloads are signed with an Apple Developer ID and notarized.
+
+### Tickets and folders
+- Tickets that work straight in a board's folder (no version history) now run at the same time. Cards that share a folder say so, and offer to turn on version history once those tickets finish. If you'd rather they take turns, turn on *One ticket at a time in my folder* in the board settings.
+- When a planning chat gets long, work can start in a fresh chat from the final ticket (a tick box on the proposal card).
+- Old planned tickets became main tickets with tasks, the one way to split work.
+
+### Claude sign-in
+- A strip warns you 3 days before Claude's sign-in runs out and turns red once it has. You can sign Claude back in from the board, also from your phone, in three steps. If Claude Code isn't installed, the strip says so and helps.
+
+### Disk space and clean-up
+- Copies of finished tickets are cleaned up in the background. Kept copies older than 3 days drop their installed packages (reopening the ticket installs them again), and a banner with *Free up space* shows when the disk is nearly full.
+- Leftover copies from finished review huddles are removed, and each run gets its own temporary folder that is deleted when it ends.
+
+### Browsers and phone
+- A board browser is held only while a task is actually using it, and the Browsers window says who is using it.
+- On a phone, a back swipe on the main screen asks you to swipe again before it closes the app.
+- The ticket's tab bar stays visible while you scroll.
+
+### Fixed
+- With phone access on, a board run can no longer pretend to be you on the phone connection.
+- Saved keys are masked in bug reports and in ticket text, and changing Claude's tools is limited to you.
+- Setting up a ticket no longer freezes the board: setups show progress and stop after 15 minutes with no output.
+- The key box stays open when you send a chat message.
+- Board tabs keep getting live updates when the tab that relays them goes quiet.
+- A pending restart no longer holds up your chat and waits at most 2 minutes.
+- On a phone, the ticket header's status pill is no longer squeezed.
+
+## [0.18.1] - 2026-11-15
+
+### Fixed
+- On a phone, *Move to → Done* now opens the next card of the same column, like on desktop, instead of staying on the ticket you just finished.
+
+## [0.18.0] - 2026-11-15
+
+### Features, tasks and sub-features
+- **Main tickets and their tasks**: a main ticket is where you talk and decide; tool tickets in its family do the work, report back, merge into the main copy and land per milestone. Tasks start on their own as soon as they are ready, and the old family, build and board run limits are gone.
+- **One card per feature**: tasks live in the main ticket's *Tasks* tab (newest first) and roll up to the main card, which says *Working* while any task runs, shows a failed task in red and counts tasks (for example *7 of 16*). Stop, Backlog and Delete act on the whole family. You can still show tasks on the board.
+- **Where we are**: every feature has a pinned status with the next step first. Failed tasks say why with *Try again*, paused ones offer *Resume*.
+- **Sub-features**: a piece of work can sit inside a bigger feature and keep its own card, chat and tasks. A task can also become its own piece of work.
+- Claude can create a main ticket when you ask, gather existing tickets into it, and add new tickets to a feature from the New ticket form or *Make ticket*. A quiet *Part of* chip suggests a feature.
+- Main tickets ask for a clear go-ahead before starting build or fix steps, and follow-up work on a finished ticket runs as a task instead of a new card.
+- Steps that need you talk to you in the main ticket's chat, and *Needs you* rolls up to the main card.
+- Claude can search and read earlier chat messages, and a long, cold main chat starts its next turn fresh from the status.
+
+### Design system and look
+- The whole board follows one design system (`design-system/kanban/MASTER.md`): board, cards, menus, chats, dialogs, settings windows, forms, empty states and toasts use the same colours, spacing, motion and layers in light and dark.
+- Calmer UI everywhere: one style for buttons, banners and dialogs, dialogs centred on desktop, clear focus rings and bigger click areas.
+- **Pin tickets** to the top of their column (shown as a dark card).
+- **Done column**: Done starts folded and loads 20 at a time, keeps its final order on first load, and marking a ticket done opens the next card of the same column.
+- **One-tap status pill** under the ticket title.
+- Full keyboard control with honest key hints, plus quick chat keys (⌘⇧O new chat, O, comma and period, M).
+
+### Avatars and Claude's name
+- Animated, customizable avatars for Claude and every teammate: hair, hats, accessories, eye styles, cat, bear, alien and ghost faces, face details and backgrounds. Tap Claude's face in a chat to edit it.
+- Give Claude a name on the board: chats say "*Name* is thinking…".
+
+### Chats
+- Quick Claude chat as a light, resizable side panel beside the board; the side panel column on the right replaces the bottom panel.
+- Messages show the time sent, with *Copy*, *Fork from here* and *Undo rewind*. The chat follows new messages and shows a *New messages* button when you scroll up.
+- A *Context* panel and ring show how much Claude is holding in mind, checked after each run.
+- Answered question cards show the questions, answers and details. *See what Claude needs* jumps to Claude's latest question.
+- Shorter, easier-to-read replies. Pick model and effort in the New ticket form.
+
+### Phone
+- Phone-friendly board: one search button that also filters, five column tabs that fit, a title header with the status in words, a details sheet, tabs that fold on scroll, a two-row message box and a *Your turn* bar.
+- Phone *Tasks* tab, *Model and effort* sheet, stacked squad cards, a phone layout for the Automations window, and 44px tap targets everywhere. Back closes the *More* menu and the top window.
+
+### Board browsers
+- Name each Chrome and pick which one runs use, per board and per task.
+- The board can start its own Chromes per set of logins, with a one-page *Browsers* window, a real sign-in check, one urgent alert when a login runs out, and sign-in from the phone.
+
+### Schedules and automations
+- Claude can create, change, pause and run schedules and one-time jobs from any chat or run; deleting a schedule asks you on a card.
+- The *Schedules* window has On, Paused and Finished sections with a switch per schedule.
+- Schedules and automations can put each run or new ticket in a feature as a task, and scheduled runs can reopen a Done main ticket. Automation items about the same thing go into their existing ticket.
+- The Automations window is redesigned: list and tabs on desktop, list then detail on phone.
+
+### Helper, messages and Telegram
+- The helper uses one voice for notifications and is loud only when urgent. Summaries are short, grouped by board, at most every 3 hours. A new *Messages* screen has *Needs you*, *All*, *Summaries* and *Kept quiet* tabs.
+- Telegram gets only urgent alerts and their reminders. Replies go into the ticket's chat, question forms can be answered with buttons, and other text goes to a front desk chat that asks for *Confirm* before any change. Telegram has an off switch, `/lock`, *Pause* and *Unpair*.
+- Claude can suggest a helper alert rule on a card; only your tap on *Add* saves it.
+- **Key paste box**: when Claude needs an API key, you paste it in a box; the board keeps it per board and backs up files before writing a key into them.
+
+### Huddles and squads
+- **Squads**: save a huddle that worked and run it again on any ticket, including a built-in *Plan critique* squad.
+- Huddles have no message limit (the budget is the only brake), cleaner bubbles on phone and desktop, and cards show a blue working line while a huddle runs.
+
+### Speed on big boards
+- The board stays responsive with thousands of tickets and long chats and logs: logs and transcripts are read in small pieces, the board loads right after a restart, many open tabs share one live connection, and the Inbox skips Done tickets.
+- Fewer usage rate limits and no run caps. Per-board task models, including Fable.
+
+### Other fixes
+- A sent message no longer sticks on "sending".
+- A run that fails to start no longer leaves a ghost run, and Stop clears a run with nothing behind it.
+- A main ticket in Done moves to Review when you write to it.
+- *Move to Done* asks only when a task is unfinished.
+- An automation check that calls no tools no longer locks it out of every tool.
+- The *Tasks* tab badge counts tasks the same way as the status, and tasks in Review show *In review*.
+
+## [0.17.0] - 2026-11-04
+
+### Added
+- **Proactive check-ins**: *Schedules* has a setup chat with ready-made guides (message catch-up, meeting prep, or your own) that creates a quiet schedule. A quiet schedule leaves only one line in its history when nothing needs you. Schedules can pick a model, and the list shows each one's spend over 7 days.
+- **Tools for one board only**: in *Connections*, a tool can be added for this board only, so other projects stop loading it. Tools can move between one board and every project.
+- **Pick claude.ai connectors per board**: Board settings choose which claude.ai connectors the board's runs get (all, none or only some). Runs also leave out Claude Code tools they never use, so they start lighter.
+- **Fresh chat for old tickets**: instead of a countdown, an old ticket chat shows what the next message will re-read, and the first Send asks once: send anyway, or send in a fresh chat that starts with the ticket, its last result and recent comments.
+
+### Changed
+- **Shorter replies**: Claude's replies, summaries, question forms, notifications and drafts lead with the answer and keep to a sentence or two unless you ask for more.
+
+### Fixed
+- The *Changes* tab compares a ticket with the version its work started from, not always the board's main version.
+- A proposed-ticket card stays marked as created after the ticket is renamed or started, and clicking *Create* again can't make a duplicate.
+- The old-chat note gets the cost of the next message right after a chat switches to the shorter 5-minute cache.
+- The board uses much less CPU while idle (about 0.7% of one core, down from about 4%).
+- Phones: the ticket's top bar shows one status button instead of two cut-off ones.
+
+## [0.16.0] - 2026-11-02
+
+### Added
+- **Rewind a ticket chat**: hover one of your messages and click *Rewind* to go back to before it. If the folder has version history, *Rewind chat and files* also puts the project files back; *Chat only* keeps them. Your message goes back into the chat box.
+- **Move a Backlog ticket to another board**: *Move to board…* in the ticket's menu sends it to that board's Backlog with its title, description and tags.
+- **Shared devices only while used**: tickets that share a device (a WhatsApp Web tab, a phone, an emulator) now run side by side and take turns only on the device itself. More, *Devices* lists the devices, who uses each and who waits, and lets you free one. Cards show *Using X* or *Waiting for X*.
+- **Ultracode**: a switch next to the effort level (Board settings, a chip on the ticket, or `/effort ultracode`) that lets work runs start Claude Code workflows with many helper agents. The chat shows a workflow as one live block with progress, time, cost and a row per helper, plus *Stop workflow*. A run's spending cap also counts what the helpers spend.
+- **Cold chat note**: a long ticket chat shows how long Claude keeps it ready, then says when the next message has to read the whole chat again and what that costs.
+- **Theme choice**: System, Light or Dark in the menu.
+- Product Hunt badge on ckanban.dev and in the README.
+
+### Changed
+- **Easier to read**: text and buttons are readable in light and dark mode, search and inputs show a clear focus ring, and emoji icons became line icons. Text sizes, corners and shadows follow one scale.
+- **Inbox puts what Claude waits on first**, then what is ready to check; items older than a week fold away with *Snooze all*. Clearing a row can no longer hit the next row's button by mistake, and *Mark done* on another board gets Undo.
+- **Cards read at a glance**: only new urgent items pulse, running cards are calm blue with the time since the last step (amber after 3 quiet minutes), Done cards are quiet, and cards show at most two extra chips. Cards that Claude moves glide to their new column. A finished run flashes ✓, ✕ or ! once.
+- **Your turn takes you to the task**: the main button opens the questions form, proposal or plan that needs you. A proposed ticket already on the board counts as handled, and a huddle idle for 2 hours asks if it has finished. The ticket panel shows tabs only when they have something in them.
+- **Shorter dialogs and plain words**: *New ticket* has one main start button and *Save for later*; *New board* asks only for folder and name, with the rest under *More options*. Technical words were replaced across the app.
+- The board shows grey placeholder cards while loading instead of an empty board. Run count and usage share one status pill, and the header fits at every width.
+- Phones: bigger tap targets, and *Team* replaces *Schedules* in the bottom bar (*Schedules* moved into More).
+- Keyboard and screen readers: one Tab stop per card, and screen readers hear each card's status.
+- While Claude works, the chat shows one live status line with the right step number and a timer for the current step.
+- When you agree in a Planning chat to change a ticket's own finished work, Claude starts that work itself. The status menu no longer has *Queued*; picking *In Progress* queues the work.
+- Plan reviews read the proposed tickets themselves, and a fresh helper checks proposed tickets for unclear parts before they are shown.
+
+### Fixed
+- **Much faster board**: the board loads fast again, also right after a restart (from several seconds to under one), no longer freezes after a restart, and stays responsive while several tickets run. It uses less memory and reads long chats in small pieces.
+- The usage panel said "Token expired" when an old Claude login was also saved on the Mac.
+- A folder can have only one board, and uninstalling also turns off phone access and removes the board's MCP links.
+- Rewind cleans up its saved copies when a ticket is deleted or done, stays fast on big projects, and refreshes the Changes tab.
+- *Move to board* sits with the other ticket actions.
+- The release workflow can be re-run to publish only the npm installer.
+
+## [0.15.0] - 2026-10-29
+
+### Added
+- **Install with npx**: `npx ckanban` installs the Mac app (checked against the release checksums) and opens the board. Needs only Node.
+- **Website**: ckanban.dev, with an animated board, and the short install line `curl -fsSL https://ckanban.dev/install | bash`.
+- **Safety, privacy and cost FAQ**, linked from the README.
+- **Ticket families**: link related tickets ("part of"), see the whole family as a tree in the ticket panel, and get a suggested parent for new tickets. A ticket under the wrong parent can be moved.
+- **Tickets can manage other tickets**: a ticket's run can comment on, create, edit, move, message and stop other tickets on its board when its task calls for it. Every change is logged on the changed ticket. Deleting stays with you.
+- When you ask in a ticket's chat, Claude can also change tickets on another board.
+- **The board learns from your corrections**: when you correct the same thing on more than one ticket, it saves a board rule that every later run follows. Huddle notes are tidied weekly. Team, Learned shows every change, with Undo.
+- **Several pull requests per ticket**: a ticket keeps all its PRs and moves to Done once all are merged or closed. A huddle reply that opens a PR now saves it on the ticket.
+- The ticket sidebar can be resized.
+
+### Changed
+- **Friendlier chat with Claude**: avatar and name line, replies grouped into turns, tool steps folded into one line, and a live row that shows what Claude is doing.
+- "Say it simpler" keeps bold, short lists and paragraphs.
+- **Clearer first install**: when Claude Code isn't installed or isn't signed in, the board, its runs and the installer say what to do in plain words. The first screens say "a copy per ticket" and "this folder" instead of technical terms.
+- The board finds Claude Code wherever it was installed (for example with nvm), also when it was installed after the board started: reloading the page is enough.
+- On a new Mac without Apple's developer tools, the board treats git as not installed: tickets edit the folder directly, and the "install developer tools" pop-up no longer appears from the board.
+- An Apple Silicon Mac gets the native app even from a Terminal or Node running in Intel mode (Rosetta).
+
+### Fixed
+- Connections sign-in now opens the sign-in page every time, and a failed sign-in no longer looks connected.
+- A message with a picture was shown twice in the chat, and the chat could scroll the page past the panel.
+- A merged pull request moved a card to Done while its huddle was still running.
+- Phones: the ticket header fits, a phone that stopped getting notifications signs up again (and you are told), and finished tool rows show their output.
+- Closing the ticket panel always returns to the board, also after opening a ticket from inside another.
+- Opening the board no longer shows "board ... not found" when the board you used last was deleted.
+- The installer's last lines were wrong when it didn't start the background service or when `ckanban` wasn't on your PATH yet.
+
+## [0.14.0] - 2026-10-25
+
+### Added
+- **Ask Claude without a ticket, on your phone too**: phones get an *Ask* tab in the bottom bar. On a computer, the *Claude* button opens the same chats as bubbles, with a list of past chats. Chats are kept, so you can reopen one, rename or delete it, and carry on from phone or computer. *Make ticket* turns a chat into a Backlog ticket that continues the conversation.
+- **Tags filter**: a *Tags* chip next to *Has PR* lists the board's tags with how many tickets have each. Tick the ones you want. On a phone it opens as a sheet from the bottom.
+- When you ask in a ticket's own chat, Claude can move that card to Done, Backlog or Ready.
+- Resume a paused huddle with +$5, +$10 or +$20.
+
+### Changed
+- **Bottom panel shows one thing at a time**: the top buttons are now *Terminal*, *Files* (`F`), *Claude* and *Team*, and each opens just that. Click another to switch, or the lit one to hide it. Each keeps its own height. Huddles moved into *Team*, and the *Team* button shows how many huddles are live.
+- The old terminal-style Claude tab is replaced by the saved chats. You can still run `claude` in the Terminal.
+- Picking several tags now shows tickets with any of them, not only tickets with all of them.
+- Sending a message on a Backlog card moves it to Planning.
+- On a phone, menus open as a sheet from the bottom, the ticket header stays on one row, and the app icon and opening screen look right on the home screen.
+- In a huddle, scrolling down shrinks the ticket header to one line. A paused huddle shows a small folded box where the message box was, with *Summary*, *Close* or *Resume*.
+
+### Fixed
+- A long Claude reply could vanish from the chat while Claude was still using tools.
+- A huddle started from a Done ticket's chat closed at once. It now keeps running, and the card waits in Review.
+- A huddle's budget counted the ticket's earlier chat spend, so it could stop on its first reply.
+- Long words in the chat or huddle no longer push the page sideways on phones.
+
+## [0.13.0] - 2026-10-25
+
+### Added
+- **Model and effort per ticket**: pick the model and reasoning effort for one ticket, next to its tags. Boards also get a default effort.
+- **Automations**: turn Linear issues, or new items from any service a small check script can read on a timer, into tickets by themselves.
+- **Huddles with a lead**: a lead hands out the work and collects the results, and the ticket's Claude waits until it is needed. Helpers can change files in their own copy and hand the changes in.
+- Ask for a huddle in a ticket's chat and it starts. In Planning, ask for a review of the plan before any work starts.
+- Claude can send you a phone notification in its own words when it still needs your answer.
+- The Mac stays awake while runs, chats, huddles or scheduled jobs are working.
+
+### Changed
+- **Ticket page**: the whole title always shows, on its own line under the buttons. Tags, model and effort share one small row. On a phone the Move button shows the current column, the Ticket tab is tighter, and the tab bar fades at the edge when more tabs are hidden.
+- File names in chats and descriptions are underlined links instead of boxes, and long paths wrap neatly.
+
+### Fixed
+- Pressing Esc while editing a ticket's title saved the edit anyway; it now throws the edit away.
+- A message you sent no longer shows twice while Claude is replying.
+- Long links, paths and code wrap on phones, and the Move menu shows every column without scrolling.
+- A huddle that runs out of budget after its work is done points you to Close instead of Resume.
+- Connections always shows the Board column.
+- Phone access finds Tailscale when the board runs in the background.
+
 ## [0.12.0] - 2026-10-18
 
 ### Added
@@ -237,17 +506,27 @@ First release.
 - Terminal & file explorer panel, Connections panel for MCP servers, scheduled tickets on a cron, claude.ai artifacts from runs.
 - Standalone binary, installer, `ckanban update` and a background service that starts at login.
 
-[0.12.0]: https://github.com/leoawesome/kanban/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/leoawesome/kanban/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/leoawesome/kanban/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/leoawesome/kanban/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/leoawesome/kanban/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/leoawesome/kanban/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/leoawesome/kanban/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/leoawesome/kanban/compare/v0.4.2...v0.5.0
-[0.4.2]: https://github.com/leoawesome/kanban/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/leoawesome/kanban/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/leoawesome/kanban/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/leoawesome/kanban/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/leoawesome/kanban/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/leoawesome/kanban/releases/tag/v0.1.0
+[0.21.0]: https://github.com/leoawesome/ckanban/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/leoawesome/ckanban/compare/v0.19.1...v0.20.0
+[0.19.1]: https://github.com/leoawesome/ckanban/compare/v0.18.1...v0.19.1
+[0.18.1]: https://github.com/leoawesome/ckanban/compare/v0.18.0...v0.18.1
+[0.18.0]: https://github.com/leoawesome/ckanban/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/leoawesome/ckanban/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/leoawesome/ckanban/compare/v0.15.0...v0.16.0
+[0.15.0]: https://github.com/leoawesome/ckanban/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/leoawesome/ckanban/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/leoawesome/ckanban/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/leoawesome/ckanban/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/leoawesome/ckanban/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/leoawesome/ckanban/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/leoawesome/ckanban/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/leoawesome/ckanban/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/leoawesome/ckanban/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/leoawesome/ckanban/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/leoawesome/ckanban/compare/v0.4.2...v0.5.0
+[0.4.2]: https://github.com/leoawesome/ckanban/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/leoawesome/ckanban/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/leoawesome/ckanban/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/leoawesome/ckanban/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/leoawesome/ckanban/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/leoawesome/ckanban/releases/tag/v0.1.0

@@ -1,26 +1,25 @@
 {
   "name": "ckanban",
-  "version": "0.12.0",
+  "version": "0.21.0",
   "private": true,
   "type": "module",
   "bin": {
     "ckanban": "src/cli.ts"
   },
   "scripts": {
-    "dev": "bun src/cli.ts dev",
-    "test": "bun test test --parallel --timeout=20000 --timings=test/timings.json",
-    "test:timings": "bun test test --parallel --timeout=20000 --timings=test/timings.json --update-timings",
+    "dev": "scripts/build-rust.sh && rust/target/release/ckanban-rs dev",
+    "test": "bun scripts/test.ts",
+    "test:timings": "bun scripts/test.ts --update-timings",
+    "test:contract": "bun scripts/test.ts ./test/contract",
+    "build:rust": "scripts/build-rust.sh",
     "build:web": "cd web && bun install && bun run build",
     "typecheck": "tsc --noEmit",
-    "build:bin": "bun scripts/build-bin.ts"
-  },
-  "dependencies": {
-    "@simplewebauthn/server": "^14.0.3",
-    "qrcode-generator": "^1.4.4",
-    "yaml": "^2.5.0"
+    "build:bin": "bun scripts/build-bin.ts",
+    "speedcheck": "bun scripts/speedcheck/run.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "yaml": "^2.9.1"
   }
 }

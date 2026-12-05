@@ -1,18 +1,82 @@
 #!/usr/bin/env bun
 // Fake `claude` CLI for tests. Behaviour controlled by env:
-// FAKE_MODE=ok|fail|limit|budget|slow|partial|blocked|noresult|background|bgsilent|asks|nosession|overloaded|badrequest|silent, FAKE_PR=<url>, FAKE_ARGS_FILE=<path to append argv JSON>
+// FAKE_QUIET=1: the result line says "quiet": true (a quiet schedule's run that found nothing).
+// FAKE_VERDICT=passed|problem: the result line carries a test verdict.
+// FAKE_MODE=call: see "call" below (FAKE_CALL_MATCH limits it to some runs). FAKE_MODE=ok|fail|limit|budget|slow|partial|blocked|noresult|background|bgsilent|asks|nosession|overloaded|badrequest|silent, FAKE_PR=<url>, FAKE_ARGS_FILE=<path to append argv JSON>
 // FAKE_ONCE_FILE=<path>: overloaded/silent only misbehave on the first run (the file marks it); later runs are ok.
 // FAKE_SILENT_MS: how long silent mode goes quiet after init before carrying on (default 30s).
 // FAKE_HEARD_FILE=<path>: appends {session, text} for every user message it reads (huddle routing tests).
 // FAKE_NO_SAVE=1: stopped before the session transcript is saved (under CLAUDE_CONFIG_DIR, like the real CLI).
 // FAKE_START_MS: how long it starts up (SessionStart hooks) before it reads its prompt.
+// FAKE_MODE=workflow|workflow-nostop: starts a workflow (a background task) with FAKE_WF_AGENTS helper agents (default 5),
+// one every FAKE_WF_STEP_MS (default 20), each writing a transcript in FAKE_WF_DIR that costs $0.04. The host can stop
+// it with a stop_task control request (workflow-nostop refuses, like a CLI that can't).
+// FAKE_SIDE_JSON=1: a side call (`-p --output-format json`, e.g. simplify or "help me understand") prints one JSON
+// result like the real CLI (text FAKE_SIDE_TEXT, cost $0.002) and exits; without it side calls get stream lines and fail.
+// FAKE_PLAN_FILE=<path>: JSON [{match, tools?: [{name, input}], text?, status?}]. A turn whose message contains `match` (the first
+// that does) calls those tools (tool use ids tu_plan_<n>) and adds `text` to its reply (ending with `status` when set); that turn's assistant messages
+// are saved in the transcript, so the chat shows forms, proposals and blocks (contract tests of the chat).
+// FAKE_UUIDS=1: transcript lines carry a uuid and parentUuid like the real CLI's (rewind and fork need them).
+// FAKE_UUIDS=1: every line it saves in the transcript gets a uuid, like the real CLI's (rewind and fork cut there).
 // FAKE_TRANSCRIPT=1: it also thinks, runs a Bash call and posts to its huddle, and writes what it emits to the transcript.
+// FAKE_SCRIPT_DIR=<dir>: per-ticket scripts (outside-in contract tests, test/contract/runs-*.test.ts). A first prompt
+// containing `[fake:<name>]` ties the run's ticket (CKANBAN_TICKET) to <dir>/<name>.json, remembered in
+// <dir>/<slug>--<id>.name so later runs of that ticket use it too. The file is a JSON array of steps, one per run: the
+// first is taken and removed; none left behaves as FAKE_MODE. A step: { mode?, status?, summary?, prUrl?, noiseKb? (that
+// many assistant text events of about 1 KB each, for a long run log), files?: {rel: text}
+// (written in cwd), sh?: string[] (each run with sh -c in cwd), outputs?: {rel: text} (in CKANBAN_OUTPUT_DIR),
+// calls?: [{method, path, body?}] (sent to the board with x-ckanban-run: CKANBAN_TICKET, `{ticket}` standing for its id; each answer appended to
+// <dir>/<name>.out.jsonl as {method, path, status, data}), waitFile?: path (waits until it exists before it ends) }.
+// Side calls (`--output-format json`) never take a step. Every run that takes a step appends {name, cwd, ticket, args, prompt} to <dir>/<name>.runs.jsonl.
 // With --input-format stream-json it reads user messages from stdin like the real CLI: messages that
 // arrive mid-run are picked up at the next step (replayed with --replay-user-messages), later ones
 // get their own turn, and it exits at end of input.
 import { appendFileSync, existsSync } from "node:fs";
 
 const args = process.argv.slice(2);
+// `claude auth status|login` (the board's sign-in strip and sheet), answered before anything is recorded so other tests
+// never see these calls. FAKE_AUTH_STATE_FILE=<path> holds "ok" (default: runs out in 30 days), "soon" (in 3 days) or
+// "out" (signed out); a successful login writes "ok". `auth login` prints the link and the prompt like Claude Code
+// 2.1.328, then reads one line: a code with "good" in it succeeds, any other code is refused; one without "#" is asked again.
+if (args[0] === "auth") {
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const file = process.env.FAKE_AUTH_STATE_FILE;
+  let state = "ok";
+  try { if (file) state = readFileSync(file, "utf8").trim() || "ok"; } catch { /* no file: signed in */ }
+  if (args[1] === "status") {
+    const days = state === "soon" ? 2.5 : 30;
+    const out = state === "out" ? { loggedIn: false, authMethod: "none" } : { loggedIn: true, authMethod: "claude.ai", loginExpiresAt: new Date(Date.now() + days * 86_400_000).toISOString() };
+    process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+    process.exit(state === "out" ? 1 : 0);
+  }
+  if (args[1] === "login") {
+    process.stdout.write("Opening browser to sign in…\nIf the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&state=fake\nPaste code here if prompted > ");
+    const decoder = new TextDecoder();
+    let buf = "";
+    for await (const chunk of Bun.stdin.stream()) {
+      buf += decoder.decode(chunk);
+      let nl: number;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.includes("#")) { process.stdout.write("That doesn't look like the full code. Copy all of it, including the # in the middle.\n"); continue; }
+        if (line.includes("good")) {
+          if (file) writeFileSync(file, "ok");
+          process.stdout.write("Login successful.\n");
+          process.exit(0);
+        }
+        process.stdout.write("Couldn't log in: That code wasn't accepted.\n");
+        process.exit(1);
+      }
+    }
+    process.exit(1);
+  }
+  process.exit(1);
+}
+if (process.env.FAKE_SIDE_JSON && args.includes("--output-format") && args[args.indexOf("--output-format") + 1] === "json") {
+  process.stdout.write(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: process.env.FAKE_SIDE_TEXT ?? "In plain words: it is done.", total_cost_usd: 0.002, session_id: "side" }) + "\n");
+  process.exit(0);
+}
 const streamIn = args.includes("--input-format");
 const replay = args.includes("--replay-user-messages");
 
@@ -23,6 +87,8 @@ const initSkills = fakeSkills.length ? { skills: fakeSkills, slash_commands: fak
 const inbox: string[] = [];
 // Answers to control requests (permission asks), by request id.
 const answers = new Map<string, any>();
+// Control requests the host sent (stop_task).
+const controls: any[] = [];
 let eof = false;
 let wake = (): void => {};
 if (streamIn) {
@@ -33,6 +99,7 @@ if (streamIn) {
       if (!l.trim()) return;
       const m = JSON.parse(l);
       if (m.type === "control_response") return void answers.set(m.response.request_id, m.response);
+      if (m.type === "control_request") return void controls.push(m);
       inbox.push(m.message.content.map((c: any) => c.text ?? "").join(""));
     };
     for await (const chunk of Bun.stdin.stream()) {
@@ -64,12 +131,68 @@ function drain() {
   while (inbox.length) take(inbox.shift()!);
 }
 
+// FAKE_MODE=interrupt_early: the host interrupts before the turn starts. Like the real CLI, the queued first message is
+// dropped unread (no replay), an error result ends the empty turn, and the process then waits for input to end.
+if (process.env.FAKE_MODE === "interrupt_early") {
+  while (!controls.some((c) => c.request?.subtype === "interrupt")) await Bun.sleep(10);
+  const c = controls.find((x) => x.request?.subtype === "interrupt");
+  // Written directly: emit() reads settings set up further down.
+  process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: c.request_id } }) + "\n");
+  process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, num_turns: 0, result: "" }) + "\n");
+  inbox.length = 0;
+  while ((await nextMessage()) !== null) inbox.length = 0;
+  process.exit(0);
+}
 const first = streamIn ? await nextMessage() : null;
 if (process.env.FAKE_ARGS_FILE) {
-  appendFileSync(process.env.FAKE_ARGS_FILE, JSON.stringify({ args, cwd: process.cwd(), prompt: first }) + "\n");
+  // FAKE_ENV_KEYS=A,B: also records those environment variables (null when unset), to check what a run was given.
+  const envKeys = (process.env.FAKE_ENV_KEYS ?? "").split(",").filter(Boolean);
+  appendFileSync(process.env.FAKE_ARGS_FILE, JSON.stringify({
+    args, cwd: process.cwd(), prompt: first, ...(process.env.CKANBAN_FRONTDESK ? { frontDesk: process.env.CKANBAN_FRONTDESK } : {}),
+    ...(envKeys.length ? { env: Object.fromEntries(envKeys.map((k) => [k, process.env[k] ?? null])) } : {}),
+  }) + "\n");
+}
+type Step = { mode?: string; status?: string; summary?: string; prUrl?: string; noiseKb?: number; files?: Record<string, string>; sh?: string[]; outputs?: Record<string, string>;
+  calls?: { method: string; path: string; body?: unknown }[]; waitFile?: string };
+let scriptName: string | null = null;
+let step: Step | null = null;
+// Side calls (`--output-format json`, e.g. the context check) never take a step.
+const sideCall = args.includes("--output-format") && args[args.indexOf("--output-format") + 1] === "json";
+if (process.env.FAKE_SCRIPT_DIR && process.env.CKANBAN_TICKET && !sideCall) {
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const dir = process.env.FAKE_SCRIPT_DIR;
+  const tie = `${dir}/${process.env.CKANBAN_TICKET.replace("/", "--")}.name`;
+  scriptName = /\[fake:([\w-]+)\]/.exec(first ?? "")?.[1] ?? (existsSync(tie) ? readFileSync(tie, "utf8").trim() : null);
+  if (scriptName) {
+    writeFileSync(tie, scriptName);
+    const file = `${dir}/${scriptName}.json`;
+    const steps: Step[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+    step = steps.shift() ?? null;
+    if (step) {
+      writeFileSync(file, JSON.stringify(steps));
+      appendFileSync(`${dir}/${scriptName}.runs.jsonl`, JSON.stringify({ name: scriptName, cwd: process.cwd(), ticket: process.env.CKANBAN_TICKET, args, prompt: first }) + "\n");
+    }
+  }
+}
+type Plan = { match: string; tools?: { name: string; input: unknown }[]; text?: string; status?: string };
+function planFor(msg: string | null): Plan | null {
+  const f = process.env.FAKE_PLAN_FILE;
+  if (!f || msg === null || !existsSync(f)) return null;
+  const list: Plan[] = JSON.parse(require("node:fs").readFileSync(f, "utf8"));
+  return list.find((p) => msg.includes(p.match)) ?? null;
+}
+let plan = planFor(first);
+let planTool = 0;
+/** The plan's tool calls for this turn, saved in the transcript by emit(). */
+function planTools() {
+  for (const t of plan?.tools ?? []) emit({ type: "assistant", message: { content: [{ type: "tool_use", id: `tu_plan_${++planTool}`, name: t.name, input: t.input }] } });
 }
 // FAKE_BLOCK_MATCH: runs whose first prompt contains this text end "blocked" (per-ticket behaviour in one test).
-const mode = process.env.FAKE_BLOCK_MATCH && first?.includes(process.env.FAKE_BLOCK_MATCH) ? "blocked" : process.env.FAKE_MODE ?? "ok";
+// FAKE_CALL_MATCH: only runs whose first prompt contains this text are in "call" mode; the others are "ok" (so the
+// tickets a call creates don't replay the calls when the board starts them). A script step's mode wins over both.
+const mode = step?.mode ?? (process.env.FAKE_BLOCK_MATCH && first?.includes(process.env.FAKE_BLOCK_MATCH) ? "blocked"
+  : process.env.FAKE_CALL_MATCH ? (first?.includes(process.env.FAKE_CALL_MATCH) ? "call" : "ok")
+  : process.env.FAKE_MODE ?? "ok");
 const idx = Math.max(args.indexOf("--session-id"), args.indexOf("--resume"));
 const sessionId = idx >= 0 ? args[idx + 1] : "none";
 
@@ -79,11 +202,24 @@ const transcriptFile = process.env.CLAUDE_CONFIG_DIR && sessionId !== "none" && 
   ? `${process.env.CLAUDE_CONFIG_DIR}/projects/${process.cwd().replace(/[^a-zA-Z0-9]/g, "-")}/${sessionId}.jsonl`
   : null;
 
+let lastUuid: string | null = null;
+/** uuid and parentUuid for the next transcript line (FAKE_UUIDS), chained like the real CLI's. */
+function lineIds(): { uuid?: string; parentUuid?: string | null } {
+  if (!process.env.FAKE_UUIDS) return {};
+  const uuid = crypto.randomUUID();
+  const ids = { uuid, parentUuid: lastUuid };
+  lastUuid = uuid;
+  return ids;
+}
+function lineUuid(): { uuid?: string } {
+  return process.env.FAKE_UUIDS ? { uuid: crypto.randomUUID() } : {};
+}
+
 function emit(obj: any) {
   process.stdout.write(JSON.stringify(obj) + "\n");
   // Like the real CLI's transcript: assistant blocks and tool results, with timestamps.
-  if (process.env.FAKE_TRANSCRIPT && transcriptFile && (obj.type === "assistant" || obj.type === "user") && !obj.isReplay) {
-    appendFileSync(transcriptFile, JSON.stringify({ ...obj, sessionId, timestamp: new Date().toISOString() }) + "\n");
+  if ((process.env.FAKE_TRANSCRIPT || plan) && transcriptFile && (obj.type === "assistant" || obj.type === "user") && !obj.isReplay) {
+    appendFileSync(transcriptFile, JSON.stringify({ ...obj, ...lineIds(), sessionId, timestamp: new Date().toISOString() }) + "\n");
   }
 }
 
@@ -104,9 +240,51 @@ if (process.env.CLAUDE_CONFIG_DIR && sessionId !== "none" && !process.env.FAKE_N
   const { mkdirSync } = await import("node:fs");
   const dir = `${process.env.CLAUDE_CONFIG_DIR}/projects/${process.cwd().replace(/[^a-zA-Z0-9]/g, "-")}`;
   mkdirSync(dir, { recursive: true });
-  appendFileSync(`${dir}/${sessionId}.jsonl`, JSON.stringify({ type: "user", sessionId, cwd: process.cwd(), message: { role: "user", content: first ?? "" } }) + "\n");
+  if (process.env.FAKE_UUIDS && existsSync(`${dir}/${sessionId}.jsonl`)) {
+    // A resumed session's lines chain on from the transcript's last one.
+    const { readFileSync } = await import("node:fs");
+    const prev = readFileSync(`${dir}/${sessionId}.jsonl`, "utf8").split("\n").filter(Boolean).at(-1);
+    lastUuid = prev ? JSON.parse(prev).uuid ?? null : null;
+  }
+  appendFileSync(`${dir}/${sessionId}.jsonl`, JSON.stringify({ type: "user", ...lineIds(), sessionId, cwd: process.cwd(), message: { role: "user", content: first ?? "" } }) + "\n");
 }
 if (first !== null) take(first);
+
+// The step's work (FAKE_SCRIPT_DIR): files, shell commands, outputs, board calls, then an optional wait.
+if (step) {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const { dirname } = await import("node:path");
+  const put = (base: string, files: Record<string, string>) => {
+    for (const [rel, text] of Object.entries(files)) {
+      mkdirSync(dirname(`${base}/${rel}`), { recursive: true });
+      writeFileSync(`${base}/${rel}`, text);
+    }
+  };
+  if (step.files) put(process.cwd(), step.files);
+  for (const cmd of step.sh ?? []) {
+    const r = Bun.spawnSync(["sh", "-c", cmd], { cwd: process.cwd(), stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) process.stderr.write(`fake step: ${cmd} failed: ${r.stderr.toString()}\n`);
+  }
+  if (step.outputs && process.env.CKANBAN_OUTPUT_DIR) put(process.env.CKANBAN_OUTPUT_DIR, step.outputs);
+  // `{ticket}` in a call's path or body is the run's own ticket id.
+  const own = process.env.CKANBAN_TICKET!.split("/")[1];
+  for (const c of (JSON.parse(JSON.stringify(step.calls ?? []).replaceAll("{ticket}", own)) as NonNullable<Step["calls"]>)) {
+    const res = await fetch(`http://127.0.0.1:${process.env.CKANBAN_PORT}${c.path}`, {
+      method: c.method,
+      // Always a JSON body on writes, like the MCP tools (the board answers 415 without one).
+      headers: { "x-ckanban-run": process.env.CKANBAN_TICKET!, ...(c.method === "GET" ? {} : { "content-type": "application/json" }) },
+      body: c.method === "GET" ? undefined : JSON.stringify(c.body ?? {}),
+    }).catch((e) => new Response(JSON.stringify({ error: String(e) }), { status: 599 }));
+    const text = await res.text();
+    let data: unknown = text;
+    try {
+      data = JSON.parse(text);
+    } catch {}
+    appendFileSync(`${process.env.FAKE_SCRIPT_DIR}/${scriptName}.out.jsonl`, JSON.stringify({ method: c.method, path: c.path, status: res.status, data }) + "\n");
+  }
+  for (let i = 0; i < (step.noiseKb ?? 0); i++) emit({ type: "assistant", message: { content: [{ type: "text", text: `note ${i} ${"x".repeat(1000)}` }] } });
+  if (step.waitFile) while (!existsSync(step.waitFile)) await Bun.sleep(25);
+}
 
 // The real CLI when the account's spend limit is hit: a synthetic API-error message, an is_error result, exit 1.
 if (mode === "limit") {
@@ -163,6 +341,31 @@ if (process.env.FAKE_TRANSCRIPT) {
   emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu_post", content: [{ type: "text", text: "Posted #7 as @qa." }] }] } });
 }
 
+// FAKE_ASK_KEYS=<ask_keys input JSON>: every run calls ask_keys (tool use id tu_keys), saved in the transcript, so the
+// chat shows a key box.
+if (process.env.FAKE_ASK_KEYS) {
+  const ask = { type: "assistant", message: { content: [{ type: "tool_use", id: "tu_keys", name: "mcp__ckanban__ask_keys", input: JSON.parse(process.env.FAKE_ASK_KEYS) }] } };
+  emit(ask);
+  if (!process.env.FAKE_TRANSCRIPT && transcriptFile) appendFileSync(transcriptFile, JSON.stringify({ ...ask, sessionId, timestamp: new Date().toISOString() }) + "\n");
+}
+
+planTools();
+
+// Calls the board's API the way a run's shell could: no run header, at CKANBAN_PORT as the run got it. FAKE_CALLS_FILE
+// holds [{method, path, headers?, body?}]; each answer {method, path, status, text} is appended to FAKE_CALL_OUT (JSON lines).
+if (mode === "call" && process.env.FAKE_CALLS_FILE && process.env.FAKE_CALL_OUT) {
+  const { readFileSync } = await import("node:fs");
+  const calls: { method: string; path: string; headers?: Record<string, string>; body?: unknown }[] = JSON.parse(readFileSync(process.env.FAKE_CALLS_FILE, "utf8"));
+  for (const c of calls) {
+    const res = await fetch(`http://127.0.0.1:${process.env.CKANBAN_PORT}${c.path}`, {
+      method: c.method,
+      headers: { ...(c.body === undefined ? {} : { "content-type": "application/json" }), ...c.headers },
+      body: c.body === undefined ? undefined : JSON.stringify(c.body),
+    }).catch((e) => new Response(String(e), { status: 599 }));
+    appendFileSync(process.env.FAKE_CALL_OUT, JSON.stringify({ method: c.method, path: c.path, status: res.status, text: await res.text() }) + "\n");
+  }
+}
+
 if (mode === "child") {
   const child = Bun.spawn(["sleep", "30"], { stdout: "ignore", stderr: "ignore" });
   if (process.env.FAKE_CHILD_PID_FILE) appendFileSync(process.env.FAKE_CHILD_PID_FILE, String(child.pid));
@@ -177,6 +380,14 @@ if (mode === "slow") {
 if (mode === "partial") {
   emit({ type: "stream_event", event: { type: "message_start" } });
   emit({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Half a repl" } } });
+  await Bun.sleep(30000);
+}
+
+// Makes a model call (its usage record comes), then hangs with no result line (Stop or a crash ends it).
+if (mode === "usage-hang") {
+  emit({ type: "stream_event", event: { type: "message_start", message: { id: "msg_hang", model: "claude-opus-5-5", usage: { input_tokens: 1000, output_tokens: 1 } } } });
+  emit({ type: "assistant", message: { id: "msg_hang", model: "claude-opus-5-5", content: [{ type: "text", text: "Looking" }], usage: { input_tokens: 1000, output_tokens: 200 } } });
+  if (process.env.FAKE_MARK_FILE) appendFileSync(process.env.FAKE_MARK_FILE, "sent\n");
   await Bun.sleep(30000);
 }
 
@@ -196,7 +407,44 @@ if (mode === "asks") {
   }
 }
 
-const pr = process.env.FAKE_PR ?? null;
+if (mode === "workflow" || mode === "workflow-nostop") {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const dir = `${process.env.FAKE_WF_DIR}/subagents/workflows/wf_fake`;
+  mkdirSync(dir, { recursive: true });
+  const script = "export const meta = { name: 'fake-review', description: 'Review then sum up', phases: [{ title: 'Review' }, { title: 'Sum up' }] }";
+  emit({ type: "assistant", message: { id: "msg_wf", model: "claude-opus-5-5", content: [{ type: "tool_use", id: "tu_wf", name: "Workflow", input: { script } }], usage: { input_tokens: 1000, output_tokens: 10 } } });
+  emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "tu_wf", content: `Workflow launched in background. Task ID: wtask1\nSummary: Review then sum up\nTranscript dir: ${dir}\nRun ID: wf_fake` }] } });
+  emit({ type: "system", subtype: "background_tasks_changed", tasks: [{ task_id: "wtask1", task_type: "local_workflow", description: "Review then sum up" }] });
+  appendFileSync(`${dir}/journal.jsonl`, JSON.stringify({ type: "launched" }) + "\n");
+  const n = Number(process.env.FAKE_WF_AGENTS ?? 5);
+  let end = "completed";
+  for (let i = 1; i <= n; i++) {
+    await Bun.sleep(Number(process.env.FAKE_WF_STEP_MS ?? 20));
+    const stop = controls.shift();
+    if (stop) {
+      const ok = mode === "workflow";
+      emit({ type: "control_response", response: ok ? { subtype: "success", request_id: stop.request_id } : { subtype: "error", request_id: stop.request_id, error: "stop_task: not supported" } });
+      if (ok) {
+        end = "killed";
+        // Like the real CLI, the run goes on a moment after the stop (the host's note about it can still arrive).
+        await Bun.sleep(100);
+        break;
+      }
+    }
+    if (eof) break;
+    const id = `ag${i}`;
+    const phase = i < n ? "Review" : "Sum up";
+    appendFileSync(`${dir}/journal.jsonl`, JSON.stringify({ type: "started", agentId: id, label: `agent ${i}`, phase }) + "\n");
+    writeFileSync(`${dir}/agent-${id}.meta.json`, JSON.stringify({ agentType: "workflow-subagent", description: `agent ${i}`, workflowPhase: phase }));
+    writeFileSync(`${dir}/agent-${id}.jsonl`, JSON.stringify({ type: "assistant", timestamp: new Date().toISOString(), message: { id: `m_${id}`, model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: `found ${i}` }], usage: { input_tokens: 10_000, output_tokens: 0 } } }) + "\n");
+    appendFileSync(`${dir}/journal.jsonl`, JSON.stringify({ type: "result", agentId: id, result: `found ${i}` }) + "\n");
+    emit({ type: "system", subtype: "task_progress", task_id: "wtask1", tool_use_id: "tu_wf", workflow_progress: [{ type: "workflow_phase", index: 1, title: "Review" }, { type: "workflow_phase", index: 2, title: "Sum up" }] });
+  }
+  emit({ type: "system", subtype: "background_tasks_changed", tasks: [] });
+  emit({ type: "system", subtype: "task_notification", task_id: "wtask1", tool_use_id: "tu_wf", status: end });
+}
+
+const pr = step?.prUrl ?? process.env.FAKE_PR ?? null;
 if (process.env.FAKE_OUTPUT && process.env.CKANBAN_OUTPUT_DIR) {
   const { writeFileSync } = await import("node:fs");
   writeFileSync(`${process.env.CKANBAN_OUTPUT_DIR}/report.md`, process.env.FAKE_OUTPUT);
@@ -209,10 +457,10 @@ if (background) emit({ type: "system", subtype: "background_tasks_changed", task
 
 drain();
 const steered = heard.slice(1);
-const status = mode === "blocked" ? "blocked" : mode === "questions" ? "questions" : "done";
+const status = step?.status ?? plan?.status ?? (mode === "blocked" ? "blocked" : mode === "questions" ? "questions" : "done");
 const text = mode === "noresult"
   ? "All done, no result line."
-  : `Work complete.${steered.length ? `\nSteered: ${steered.join(" | ")}` : ""}${decisions.length ? `\nAsks: ${decisions.join(" ")}` : ""}${process.env.FAKE_EXTRA ?? ""}\nCKANBAN_RESULT: ${JSON.stringify({ status, prUrl: pr, summary: `fake ${status}` })}`;
+  : `Work complete.${steered.length ? `\nSteered: ${steered.join(" | ")}` : ""}${decisions.length ? `\nAsks: ${decisions.join(" ")}` : ""}${process.env.FAKE_EXTRA ?? ""}${plan?.text ? `\n${plan.text}` : ""}\nCKANBAN_RESULT: ${JSON.stringify({ status, prUrl: pr, ...(process.env.FAKE_PRS ? { prUrls: process.env.FAKE_PRS.split(",") } : {}), ...(process.env.FAKE_QUIET ? { quiet: true } : {}), ...(process.env.FAKE_VERDICT ? { verdict: process.env.FAKE_VERDICT } : {}), summary: step?.summary ?? `fake ${status}` })}`;
 for (const chunk of ["Work ", "complete."]) {
   if (process.env.FAKE_STREAM_DELAY) await Bun.sleep(Number(process.env.FAKE_STREAM_DELAY));
   emit({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: chunk } } });
@@ -223,7 +471,8 @@ const usage = ctx ? { usage: { input_tokens: 10, cache_read_input_tokens: ctx - 
 emit({ type: "assistant", message: { ...(ctx ? { id: `msg_${sessionId}_${Date.now()}`, model: "claude-opus-5-5" } : {}), content: [{ type: "text", text }], ...usage } });
 // A subagent's message (its own small context) comes last: the session's size must not take it.
 if (ctx) emit({ type: "assistant", parent_tool_use_id: "tu_task", message: { id: `msg_sub_${Date.now()}`, model: "claude-opus-5-5", content: [{ type: "text", text: "sub" }], usage: { input_tokens: 3, cache_read_input_tokens: 500, output_tokens: 1 } } });
-emit({ type: "result", subtype: "success", is_error: false, result: text, total_cost_usd: 0.01, duration_ms: 100, session_id: sessionId });
+// FAKE_TOTAL_COST: the session's running total its result reports (default 0.01), like a resumed session's.
+emit({ type: "result", subtype: "success", is_error: false, result: text, total_cost_usd: Number(process.env.FAKE_TOTAL_COST ?? 0.01), duration_ms: 100, session_id: sessionId });
 
 // The real CLI kills background tasks at end of input; otherwise it starts a turn when one finishes
 // (bgsilent: it doesn't, so the board has to end input itself).
@@ -246,7 +495,9 @@ while (streamIn) {
   const next = await nextMessage();
   if (next === null) break;
   take(next);
-  const reply = `Reply: ${next}\nCKANBAN_RESULT: ${JSON.stringify({ status: "done", prUrl: pr, summary: `reply ${next}` })}`;
+  plan = planFor(next);
+  planTools();
+  const reply = `Reply: ${next}${plan?.text ? `\n${plan.text}` : ""}\nCKANBAN_RESULT: ${JSON.stringify({ status: plan?.status ?? "done", prUrl: pr, summary: `reply ${next}` })}`;
   emit({ type: "assistant", message: { content: [{ type: "text", text: reply }] } });
   emit({ type: "result", subtype: "success", is_error: false, result: reply, session_id: sessionId });
 }

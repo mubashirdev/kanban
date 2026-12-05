@@ -1,7 +1,7 @@
 // ckanban service worker: makes the board installable, keeps the app shell (HTML, JS, CSS, icons) for a quick
 // start, and shows "needs you" notifications sent by the daemon (src/server/push.ts). Never caches /api/ (board
 // data, events, sockets): those always go to the daemon.
-const CACHE = "ckanban-shell-v2";
+const CACHE = "ckanban-shell-v3";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-192.png"])).then(() => self.skipWaiting()));
@@ -31,7 +31,7 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// A "needs you" message from the daemon: {title, body, url, tag}. Always show one (iOS drops silent pushes).
+// A "needs you" message from the daemon: {title, body, url, tag, messageId}. Always show one (iOS drops silent pushes).
 self.addEventListener("push", (e) => {
   let data = {};
   try {
@@ -45,18 +45,23 @@ self.addEventListener("push", (e) => {
     renotify: !!data.tag,
     icon: "/icon-192.png",
     badge: "/icon-192.png",
-    data: { url: data.url || "/" },
+    data: { url: data.url || "/", messageId: data.messageId || null },
   }));
 });
 
-// Tap: the ticket on this board's own address (the link may name another one, e.g. the Mac's localhost).
+// Tap: the link's page (the message's page, or for an urgent alert about one ticket that ticket with "?read=<id>"),
+// on this board's own address (the link may name another one, e.g. the Mac's localhost). A stored message whose link
+// has no page falls back to the message's page.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const data = e.notification.data || {};
   let hash = "";
   try {
-    hash = new URL(e.notification.data && e.notification.data.url, location.origin).hash;
+    hash = new URL(data.url, location.origin).hash;
   } catch {}
-  const target = `${location.origin}/${hash}`;
+  if (data.messageId && !/^#\/~messages\/|\?read=/.test(hash)) hash = `#/~messages/${encodeURIComponent(data.messageId)}`;
+  // ?from=notif: the app launched by this tap puts the board under the message, so Back lands there (App.tsx).
+  const target = `${location.origin}/?from=notif${hash}`;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (list) => {
     const open = list.find((c) => new URL(c.url).origin === location.origin);
     if (open) {
