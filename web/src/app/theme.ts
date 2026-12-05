@@ -28,7 +28,12 @@ export function applyTheme(choice: ThemeChoice = savedThemeChoice()) {
   const root = document.documentElement;
   const changed = root.dataset.theme !== theme;
   root.dataset.theme = theme;
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = META_COLOR[theme]));
+  // Following the system: each meta keeps its own scheme's colour (index.html gives each a media query), so Safari
+  // switches its bars when the phone does. A fixed choice: both get it.
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    const own: Theme = m.media.includes("dark") ? "dark" : "light";
+    m.content = META_COLOR[choice === "system" ? own : theme];
+  });
   if (changed) window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: theme }));
 }
 
