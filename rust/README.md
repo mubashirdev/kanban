@@ -12,8 +12,9 @@ and runs the tests. The last commit with Bun's server is fca356b2 (see "Way back
   (`route()` and `api()` of Bun's `src/api/server.ts`): the gate (Host, the Origin of a change; on the phone access
   listener phone access on, the tailnet host, the owner's login), the Telegram front desk's gate, the system routes,
   the outside services, the board's routes, then the native routes below, then the web page (`src/web.rs`).
-- `src/web.rs`: the last stop. Any path outside `/api/` is a file of the build in `web/dist` with Bun's content type,
-  else `index.html` (the UI routes itself), else the hint to run `bun run build:web`. An `/api/` path no route took
+- `src/web.rs`: the last stop. Any path outside `/api/` is a file of the build in `web/dist` with Bun's content type
+  (files under `assets/`, named after their hash, with `cache-control: immutable`), else `index.html` (the UI routes
+  itself), else the hint to run `bun run build:web`. An `/api/` path no route took
   is Bun's JSON `404 {"error":"not found"}` (`415` for a change that isn't JSON). Also the request target as Bun's
   `new URL` reads it (`normalize_target`).
 - `src/routes.rs`: `GET /api/usage` (`?fresh=1`, the Refresh button), `GET /api/spend` and `GET /api/agents`, after

@@ -47,19 +47,23 @@ fn builtin(name: &str, source: &'static str, local: bool, description: &str) -> 
     SlashCommand { name: name.into(), kind: "builtin", source, description: description.into(), local, hidden: false }
 }
 
-/// `BUILTINS`: compact and context run natively in `claude -p`; model and effort are the board's.
+/// `BUILTINS`: compact and context run natively in `claude -p`; the rest are the board's.
 pub fn builtins() -> Vec<SlashCommand> {
     vec![
         builtin("compact", "claude", true, "Summarise the conversation to free up context"),
         builtin("context", "claude", true, "Show how much context the conversation uses"),
-        builtin("model", "board", false, "Switch the model for this ticket's next runs (e.g. /model sonnet)"),
-        builtin("effort", "board", false, "Set how hard Claude thinks on this ticket's next runs (e.g. /effort high)"),
+        builtin("model", "board", false, "Switch model (now and next runs), e.g. /model sonnet"),
+        builtin("effort", "board", false, "Set how hard Claude thinks (next runs), e.g. /effort high"),
+        builtin("mode", "board", false, "Set when Claude asks before using tools (now and next runs)"),
+        builtin("plan", "board", false, "Switch to plan mode: Claude plans first, asks before changing anything"),
+        builtin("interrupt", "board", false, "Stop Claude's current turn and keep the chat (while it works)"),
+        builtin("terminal", "board", false, "Open this chat in the board's Terminal (Claude Code's own screens)"),
     ]
 }
 
 /// `BOARD_COMMANDS`.
 pub fn is_board_command(name: &str) -> bool {
-    matches!(name, "model" | "effort")
+    matches!(name, "model" | "effort" | "mode" | "plan" | "interrupt" | "terminal")
 }
 
 /// `REFUSED_COMMANDS`: built-ins that would switch or end Claude Code's session behind the board's back.

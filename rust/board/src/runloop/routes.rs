@@ -20,7 +20,7 @@ pub fn wanted(method: &str, rest: &[&str]) -> bool {
             | ("POST" | "PATCH" | "DELETE", ["queued", _])
             | ("POST", ["link-session" | "branch" | "check-pr" | "follow-up-work"])
             | ("POST", ["pr", "refresh" | "send-failures" | "resolve-conflicts" | "merge"])
-            | ("POST", ["ask" | "stop" | "cap-continue" | "stall" | "limit" | "fresh-session" | "take-over" | "fresh-chat" | "setup"])
+            | ("POST", ["ask" | "stop" | "cap-continue" | "stall" | "limit" | "fresh-session" | "take-over" | "fresh-chat" | "setup" | "permission" | "interrupt"])
             | ("GET", ["setup"])
             | ("POST" | "DELETE", ["follow-up"])
             | ("POST", ["follow-up", "now"])
@@ -260,6 +260,31 @@ pub fn answer(runs: &Arc<RunLoop>, w: &Writes, req: &Req, slug: &str, id: &str, 
             runs.cancel_follow_up(slug, id, if caller.is_some() { "claude" } else { "user" }, reason.as_deref()).map_err(err)?;
             Ok(Reply::Json(200, view(id)))
         }
+        ["permission"] => {
+            if req.run.is_some() || req.huddle {
+                return Err((403, "only the user answers a permission ask".into()));
+            }
+            let b = body_obj(req)?;
+            let ask = s(b.get("askId"));
+            let decision = s(b.get("decision"));
+            if ask.is_empty() || !matches!(decision.as_str(), "allow" | "always" | "deny") {
+                return Err(bad("send {askId, decision: \"allow\" | \"always\" | \"deny\", message?, mode?}"));
+            }
+            let mode = b.get("mode").and_then(Value::as_str).map(str::to_string);
+            if mode.as_deref().is_some_and(|m| !crate::runs::runner::PERMISSION_MODES.contains(&m)) {
+                return Err(bad(format!("mode must be one of {}", crate::runs::runner::PERMISSION_MODES.join(", "))));
+            }
+            let message = b.get("message").and_then(Value::as_str).map(str::to_string).filter(|m| !m.trim().is_empty());
+            block(runs.answer_ask(slug, id, &ask, &decision, message, mode)).map_err(err)?;
+            Ok(Reply::Json(200, view(id)))
+        }
+        ["interrupt"] => {
+            if req.run.is_some() || req.huddle {
+                return Err((403, "only the user interrupts a run".into()));
+            }
+            block(runs.interrupt(slug, id)).map_err(|e| (409, e.message))?;
+            Ok(Reply::Json(200, view(id)))
+        }
         ["workflow", tool, "stop"] => {
             if req.run.is_some() {
                 return Err((403, "Stopping a workflow is the user's click, not a board run's".into()));
@@ -284,14 +309,43 @@ pub fn answer(runs: &Arc<RunLoop>, w: &Writes, req: &Req, slug: &str, id: &str, 
 }
 
 /// `POST .../chat`.
+/// Send ids seen lately, newest last; a few hundred cover any retry window.
+static SENDS: std::sync::LazyLock<parking_lot::Mutex<std::collections::VecDeque<String>>> = std::sync::LazyLock::new(Default::default);
+
+/// True the first time a send id is seen.
+fn first_send(key: &str) -> bool {
+    let mut seen = SENDS.lock();
+    if seen.iter().any(|k| k == key) {
+        return false;
+    }
+    if seen.len() >= 500 {
+        seen.pop_front();
+    }
+    seen.push_back(key.to_string());
+    true
+}
+
 fn chat(runs: &Arc<RunLoop>, w: &Writes, req: &Req, slug: &str, id: &str) -> Result<Reply, Refusal> {
     let target = runs.tickets.get(slug, id).ok_or_else(|| (404, format!("ticket {id} not found")))?;
     let who = Who { tickets: &runs.tickets, hooks: runs.tickets.hooks() };
     let r = who.rights(req.run.as_deref(), req.huddle, slug, Some(&target))?;
     let b = body_obj(req)?;
+    // Two Claude Code processes on one session would mix the conversation up (the Terminal's `claude --resume`).
+    if let (Some(br), Some(sid)) = (&runs.browsers, ts(&target, "sessionId"))
+        && !runs.is_running(slug, id)
+        && block(br.shells.find_session(sid)).is_some()
+    {
+        return Err((409, "This chat is open in the board's Terminal. Type /exit there first, then send again.".into()));
+    }
     let text = crate::runs::js::trim(&s(b.get("text"))).to_string();
     if text.is_empty() {
         return Err(bad("text is required"));
+    }
+    // The same send arriving again (a retry after its answer was lost): Claude already has it.
+    if let Some(send_id) = b.get("sendId").and_then(Value::as_str).filter(|x| !x.is_empty())
+        && !first_send(&format!("{slug}/{id}/{send_id}"))
+    {
+        return Ok(Reply::Json(202, w.view_pub(slug, &target)));
     }
     // undefined: leave startedBy; None: the user's message to a ticket that isn't working clears it.
     let started_by: Option<Option<Value>> = if let Some(x) = &r.runner {
@@ -374,5 +428,15 @@ impl RunLoop {
         // It may be all that kept the main ticket's plan stuck.
         self.families.advance_plans(slug);
         Some(main.id.clone())
+    }
+}
+
+#[cfg(test)]
+mod send_id_tests {
+    #[test]
+    fn a_send_id_is_taken_once_per_ticket() {
+        assert!(super::first_send("b/t_1/s1"));
+        assert!(!super::first_send("b/t_1/s1"), "a retry of the same send is dropped");
+        assert!(super::first_send("b/t_2/s1"), "another ticket's send with the same id still counts");
     }
 }

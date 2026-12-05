@@ -71,6 +71,11 @@ export function onReconnect(fn: () => void): () => void {
   return live.onReconnect(fn);
 }
 
+/** Called when the live connection is lost (true) and when it is back (false). */
+export function onLiveDown(fn: (down: boolean) => void): () => void {
+  return live.onDown(fn);
+}
+
 /** Only allow https links from untrusted data (e.g. PR URLs reported by Claude). */
 export function safeHref(url: string | null | undefined): string | undefined {
   return url && /^https:\/\//.test(url) ? url : undefined;

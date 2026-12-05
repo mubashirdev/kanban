@@ -85,12 +85,14 @@ export interface SessionEntry {
   at: string;
   role: "user" | "assistant";
   /** agent: a subagent Claude started (its own row with status, steps and result). */
-  kind: "text" | "tool" | "board" | "agent" | "workflow";
+  kind: "text" | "tool" | "board" | "agent" | "workflow" | "thinking";
   text: string;
   /** Tool rows: the tool_use id (api.tool loads its full input and output). */
   toolUseId?: string;
   /** Tool rows whose result was an error. */
   error?: true;
+  /** A TodoWrite call: the to-do list as Claude set it. */
+  todos?: { content: string; status: "pending" | "in_progress" | "completed"; activeForm?: string }[];
   /** A plain message of the user's: the chat can rewind to it. */
   rewind?: true;
   agent?: AgentInfo;

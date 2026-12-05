@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, copy, type ToolDetail } from "../../lib/api";
-import { editDiff, mainInput } from "./toolView";
+import { DIFF_MARK, editDiff, mainInput } from "./toolView";
 import { capMap } from "./chatMemo";
 import { toast } from "../../components/toast";
 
@@ -120,7 +120,7 @@ function ToolCard({ d, live }: { d: ToolDetail; live: boolean }) {
       {diff ? (
         <pre className="tool-diff">
           {diff.lines.map((l, i) => (
-            <span key={i} className={l.kind}>{l.kind === "gap" ? l.text : `${l.kind === "rm" ? "-" : "+"} ${l.text}`}</span>
+            <span key={i} className={l.kind}>{l.kind === "gap" ? l.text : `${DIFF_MARK[l.kind]} ${l.text}`}</span>
           ))}
           {diff.truncated && <span className="gap">…(truncated)</span>}
         </pre>

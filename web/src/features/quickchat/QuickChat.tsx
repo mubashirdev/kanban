@@ -21,6 +21,7 @@ import { expired, handoff as handoffOf, liveView, repeats, saved, withHandoff, t
 import { norm } from "../../lib/pendingBubbles";
 import { UndoBar, UndoneNote, UserMessage, undoFromRewind, undoFromState, type UndoInfo } from "../chat/MessageActions";
 import { draftAfterUndo } from "../chat/messageText";
+import { UNREACHABLE } from "../chat/useChatSend";
 import { MoreSheet } from "../../app/PhoneNav";
 import { restoredDraft, rewindOff } from "../ticket/rewindText";
 import { fullTime, timeAgo } from "../../lib/time";
@@ -83,10 +84,16 @@ export function QuickChatPane({ profile, phone, onOpenTicket }: {
   // The list comes 50 at a time, newest first: next names where "Load older" goes on (null: no older chat).
   const [next, setNext] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const load = useCallback(() => api.chats(slug).then((p) => {
-    setChats(p.chats);
-    setNext(p.next);
-  }).catch((e) => toast(`Couldn't load the chats: ${e.message}`, { tone: "error" })), [slug]);
+  // The first page failed: the list offers Retry instead of loading forever.
+  const [listFailed, setListFailed] = useState(false);
+  const load = useCallback(() => {
+    setListFailed(false);
+    return api.chats(slug).then((p) => {
+      setChats(p.chats);
+      setNext(p.next);
+    // The list's own row says so, with Retry (a toast would cover that row on a phone).
+    }).catch(() => setListFailed(true));
+  }, [slug]);
   const loadOlder = () => {
     if (!next || loadingOlder) return;
     setLoadingOlder(true);
@@ -296,7 +303,8 @@ export function QuickChatPane({ profile, phone, onOpenTicket }: {
         </div>
         {thread}
         {sheet === "list" && (
-          <ChatListSheet chats={chats} currentId={currentId} onPick={pick} onClose={() => setSheet(null)} onOlder={next ? loadOlder : undefined} loadingOlder={loadingOlder} />
+          <ChatListSheet chats={chats} currentId={currentId} onPick={pick} onClose={() => setSheet(null)} onOlder={next ? loadOlder : undefined} loadingOlder={loadingOlder}
+            onRetry={listFailed ? load : undefined} />
         )}
         {sheet === "menu" && <MoreSheet label="Chat actions" items={items} onClose={() => setSheet(null)} />}
         {dialogs}
@@ -310,7 +318,8 @@ export function QuickChatPane({ profile, phone, onOpenTicket }: {
         <button className={`qc-row qc-new${currentId === null ? " cur" : ""}`} onClick={() => pick(null)}>
           <PlusIcon size={14} /> New chat<KeyHint keys={currentId && chats?.[0]?.id === currentId ? "O · ," : "O"} inset />
         </button>
-        <ChatRows chats={chats} currentId={currentId} onPick={pick} hints onOlder={next ? loadOlder : undefined} loadingOlder={loadingOlder} />
+        <ChatRows chats={chats} currentId={currentId} onPick={pick} hints onOlder={next ? loadOlder : undefined} loadingOlder={loadingOlder}
+          onRetry={listFailed ? load : undefined} />
       </aside>
       <section className="qc-main">
         <div className="qc-head">
@@ -369,12 +378,16 @@ const newestFirst = (a: QuickChat, b: QuickChat) =>
   b.updatedAt.localeCompare(a.updatedAt) || b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
 /** `hints`: the computer's list, where , and . step to the row above / below the open chat (badges on those rows). */
-/** onOlder: older chats are left to load (the "Load older" row at the end). */
-function ChatRows({ chats, currentId, onPick, hints, onOlder, loadingOlder }: {
+/** onOlder: older chats are left to load (the "Load older" row at the end). onRetry: the list failed to load. */
+function ChatRows({ chats, currentId, onPick, hints, onOlder, loadingOlder, onRetry }: {
   chats: QuickChat[] | null; currentId: string | null; onPick: (id: string) => void; hints?: boolean; onOlder?: () => void; loadingOlder?: boolean;
+  onRetry?: () => void;
 }) {
   useNow();
   const claude = useClaudeName();
+  if (chats === null && onRetry) {
+    return <div className="muted small qc-list-note" role="alert">Couldn't load the chats. <button className="link-btn" onClick={onRetry}>Retry</button></div>;
+  }
   if (chats === null) return <div className="muted small qc-list-note"><span className="spinner" /> Loading…</div>;
   if (!chats.length) return <div className="muted small qc-list-note">No chats yet. Ask {claude} anything about this folder.</div>;
   return (
@@ -401,14 +414,15 @@ function ChatRows({ chats, currentId, onPick, hints, onOlder, loadingOlder }: {
 }
 
 /** Phone: the chat list as a bottom sheet (Modal.tsx: focus trap, swipe down, Back and Esc close it). */
-function ChatListSheet({ chats, currentId, onPick, onClose, onOlder, loadingOlder }: {
+function ChatListSheet({ chats, currentId, onPick, onClose, onOlder, loadingOlder, onRetry }: {
   chats: QuickChat[] | null; currentId: string | null; onPick: (id: string | null) => void; onClose: () => void; onOlder?: () => void; loadingOlder?: boolean;
+  onRetry?: () => void;
 }) {
   return (
     <Modal title="Chats in this folder" onClose={onClose} className="qc-sheet" focusDialog>
       <div className="qc-sheet-body">
         <button className="sheet-item qc-sheet-new" onClick={() => onPick(null)}><PlusIcon size={16} /><span className="sheet-label">New chat</span></button>
-        <ChatRows chats={chats} currentId={currentId} onPick={onPick} onOlder={onOlder} loadingOlder={loadingOlder} />
+        <ChatRows chats={chats} currentId={currentId} onPick={onPick} onOlder={onOlder} loadingOlder={loadingOlder} onRetry={onRetry} />
       </div>
     </Modal>
   );
@@ -462,6 +476,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
   const id = chat?.id ?? null;
   const claude = useClaudeName();
   const [page, setPage] = useState<{ entries: SessionEntry[]; start: number } | null>(id ? null : { entries: [], start: 0 });
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [pending, setPending] = useState<{ text: string; steer: boolean }[]>([]);
   const [live, setLive] = useState("");
@@ -528,10 +543,16 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
     });
     return r.entries;
   }, [slug, id]);
-  useEffect(() => {
-    loadTail().catch(() => setPage((p) => p ?? { entries: [], start: 0 }));
+  // Like the ticket chat's reload: a failure says so with Retry, never an empty chat.
+  const reload = useCallback(() => {
+    setLoadError(null);
+    loadTail().catch((e) => {
+      setLoadError(e.message);
+      setPage((p) => p ?? { entries: [], start: 0 });
+    });
   }, [loadTail]);
-  useEffect(() => (id ? onReconnect(() => void loadTail().catch(() => {})) : undefined), [id, loadTail]);
+  useEffect(reload, [reload]);
+  useEffect(() => (id ? onReconnect(reload) : undefined), [id, reload]);
   useLayoutEffect(() => autoGrow(composer.current), [draft, phone]);
 
   useEffect(() => subscribe((e) => {
@@ -605,7 +626,8 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
     const el = scroller.current;
     if (!el) return;
     stickToBottom.current = true;
-    el.scrollTo({ top: el.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // An instant jump: a smooth scroll aims at the bottom as it was on the click, and a streaming reply grows past it.
+    el.scrollTop = el.scrollHeight;
     setJump(null);
   };
 
@@ -625,8 +647,8 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
       if (!id) onCreated(c);
     } catch (e: any) {
       setPending((ps) => ps.filter((p) => p.text !== text));
-      if (given === undefined) setDraft(text);
-      toast(e.message, { tone: "error" });
+      if (given === undefined) setDraft((cur) => restoredDraft(text, cur));
+      toast(e instanceof TypeError ? UNREACHABLE : e.message, { tone: "error" });
     } finally {
       setSending(false);
       composer.current?.focus();
@@ -664,7 +686,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
     setUndo(r.undo ? undoFromRewind(r, filled, before) : null);
     stickToBottom.current = true;
     setPage(null);
-    loadTail().catch(() => setPage((p) => p ?? { entries: [], start: 0 }));
+    reload();
     composer.current?.focus();
   };
   const undoRewound = (_r: unknown, line: string) => {
@@ -674,7 +696,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
     setUndone(line);
     stickToBottom.current = true;
     setPage(null);
-    loadTail().catch(() => setPage((p) => p ?? { entries: [], start: 0 }));
+    reload();
   };
   // Fork from here: a new chat that ends before the message, with the message in its box.
   const forkFrom = async (uuid: string) => {
@@ -694,7 +716,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
   const counts = useMemo(() => laterCounts(entries), [entries]);
   const onScreen = [...waitingHandoff.map((h) => h.text), entries.findLast((e) => e.role === "assistant" && e.kind === "text")?.text ?? ""];
   const activity = chat?.activity && chat.activity !== "Starting…" && !repeats(chat.activity, onScreen) ? chat.activity : null;
-  const empty = page !== null && !entries.length && !pending.length && !running && !live;
+  const empty = page !== null && !loadError && !entries.length && !pending.length && !running && !live;
   const closed = !!chat?.ticketId;
 
   return (
@@ -706,6 +728,12 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
           else if (gap > 240) setJump((j) => j ?? { fresh: false });
         }}>
         {page === null && <div className="muted"><span className="spinner" /> Loading the conversation…</div>}
+        {loadError && (
+          <div className="banner error inline load-error" role="alert">
+            Couldn't load the conversation: {loadError}{" "}
+            <button className="link-btn" onClick={reload}>Retry</button>
+          </div>
+        )}
         {page && page.start > 0 && (
           <button className="btn ghost small load-earlier" onClick={loadEarlier} disabled={loadingEarlier}>
             {loadingEarlier ? "Loading…" : `Load earlier (${page.start} more)`}
@@ -765,7 +793,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
                       apply: () => api.chatRewind(slug, id!, e.uuid),
                       onDone: (r) => latest.current.rewound(r),
                     } : undefined}>
-                    <Markdown text={e.text} />
+                    <Markdown text={e.text} noHtml />
                   </UserMessage>
                 </Fragment>
               );
@@ -813,7 +841,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
                 return <MemoBlock key={b.kind === "tools" ? b.items[0].uuid : b.e.uuid} deps={deps} render={() => drawBlock(b, i, l)} />;
               })}
               {pending.filter((p) => !p.steer).map((p, i) => (
-                <UserMessage key={i} text={p.text} sending off={null} onError={() => {}}><Markdown text={p.text} /></UserMessage>
+                <UserMessage key={i} text={p.text} sending off={null} onError={() => {}}><Markdown text={p.text} noHtml /></UserMessage>
               ))}
               {waitingHandoff.map((h) => (
                 <Turn key={h.at} start={tailStart()} className="live">
@@ -834,7 +862,7 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
         })()}
         {pending.filter((p) => p.steer).map((p, i) => (
           <div key={i} className="me-wrap">
-            <div className="conv-msg user pending"><Markdown text={p.text} /></div>
+            <div className="conv-msg user pending"><Markdown text={p.text} noHtml /></div>
             <div className="me-meta">sent · {claude} reads it at its next step</div>
           </div>
         ))}
@@ -878,41 +906,20 @@ function ChatThread({ slug, chat, phone, onCreated, onForked, onOpenTicket, onNe
             }} />
           <AttachmentChips text={draft} images={images} />
           {images.error && <div className="form-error" id="qc-attach-error" role="alert">{images.error}</div>}
-          {phone ? (
-            // Phones: the ticket chat's two-row box (styles.css, ".chat > .composer"): the text on top, then the round +
-            // (Photo, File) and the memory ring on the left, Stop and the round Send on the right.
-            <div className="composer-foot one-row">
-              <ImagePickButton images={images} target={composer} merged />
-              {chat && <ContextChip slug={slug} kind="chat" id={chat.id} quietBelow={80} />}
-              <span className="composer-actions">
-                <SendOrStop running={running} hasDraft={!!draft.trim()} stopping={stopping} onStop={stop}
-                  send={(
-                    <button className={`btn small send-round${draft.trim() ? " primary" : ""}`} disabled={!draft.trim() || sending || images.uploading} onClick={() => send()}
-                      aria-label={images.uploading ? "Uploading…" : "Send"} title={images.uploading ? "Uploading…" : "Send"}>
-                      {images.uploading ? <span className="spinner" aria-hidden /> : <ArrowUpIcon size={20} />}
-                    </button>
-                  )} />
-              </span>
-            </div>
-          ) : (
-            <div className="composer-foot one-row">
-              <span className="composer-meta">
-                {chat && <ContextChip slug={slug} kind="chat" id={chat.id} />}
-                <span className="muted small composer-hint">
-                  {claude} works in this board's folder.<span className="composer-keys"> Enter to send · Shift+Enter for a new line</span>
-                </span>
-              </span>
-              <span className="composer-actions">
-                <ImagePickButton images={images} target={composer} />
-                <SendOrStop running={running} hasDraft={!!draft.trim()} stopping={stopping} onStop={stop}
-                  send={(
-                    <button className="btn primary small" disabled={!draft.trim() || sending || images.uploading} onClick={() => send()}>
-                      {images.uploading ? "Uploading…" : "Send"}<KeyHint keys="↵" />
-                    </button>
-                  )} />
-              </span>
-            </div>
-          )}
+          {/* The ticket chat's box: the round attach and the memory ring on the left, Stop and the round Send on the right. */}
+          <div className="composer-foot one-row">
+            <ImagePickButton images={images} target={composer} merged />
+            {chat && <ContextChip slug={slug} kind="chat" id={chat.id} quietBelow={phone ? 80 : undefined} />}
+            <span className="composer-actions">
+              <SendOrStop running={running} hasDraft={!!draft.trim()} stopping={stopping} onStop={stop}
+                send={(
+                  <button className={`btn small send-round${draft.trim() ? " primary" : ""}`} disabled={!draft.trim() || sending || images.uploading} onClick={() => send()}
+                    aria-label={images.uploading ? "Uploading…" : "Send"} title={images.uploading ? "Uploading…" : "Send (Enter)"}>
+                    {images.uploading ? <span className="spinner" aria-hidden /> : <ArrowUpIcon size={20} />}
+                  </button>
+                )} />
+            </span>
+          </div>
         </div>
       )}
     </div>

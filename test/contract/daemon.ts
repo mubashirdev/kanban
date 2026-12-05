@@ -180,6 +180,12 @@ export async function startDaemon(opts: StartOptions = {}): Promise<Daemon> {
   };
 
   const api: Daemon["api"] = async (method, path, body, headers = {}) => {
+    // These tests were written when the user's own new ticket was a main ticket by default (now `main: true` asks for
+    // one): keep that for a plain user create, so they still test main tickets.
+    const b = body as Record<string, unknown> | undefined;
+    const fromRun = Object.keys(headers).some((h) => h.toLowerCase().startsWith("x-ckanban-"));
+    if (method === "POST" && /^\/api\/profiles\/[^/]+\/tickets$/.test(path) && b && typeof b === "object" && !Array.isArray(b)
+      && !("main" in b) && !("gather" in b) && !b.partOf && !b.parentId && !b.sessionId && !fromRun) body = { ...b, main: true };
     const res = await fetch(url + path, {
       method,
       headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },

@@ -213,6 +213,9 @@ pub fn claude_setup_hint(error: &str) -> Option<&'static str> {
     if login.is_match(error) {
         return Some("Claude Code isn't signed in. Open Terminal, type `claude`, sign in, then start the ticket again.");
     }
+    if error.contains("unrecognized_model") {
+        return Some("This model isn't available. Pick another with /model, then send your message again.");
+    }
     None
 }
 
@@ -314,6 +317,13 @@ mod tests {
         let c = chat_for(&m(json!({"status": "in_progress"})), &m(json!({"text": "x", "followUp": true})));
         assert_eq!(c.return_to.as_deref(), Some("review"));
         assert!(takes_slot(Some(&c), false));
+    }
+
+    #[test]
+    fn an_unknown_model_points_to_the_model_command() {
+        let hint = claude_setup_hint("[claude-code:unrecognized_model] {\"model\":\"claude-bogus-x1\"}\nRun --model to pick a different model").unwrap();
+        assert!(hint.contains("/model") && !hint.contains("--model"), "{hint}");
+        assert_eq!(claude_setup_hint("some other failure"), None);
     }
 
     #[test]

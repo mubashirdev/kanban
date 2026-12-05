@@ -86,6 +86,8 @@ pub struct RunSt {
     /// A quiet schedule's run found nothing: (summary, cost) once it is over.
     pub quiet_end: Option<(String, f64)>,
     pub stop_requested: bool,
+    /// The user interrupted Claude's turn (Esc): the run ends like a stop, without a failure.
+    pub interrupted: bool,
     /// Its task runs (`execute`): the task's end unregisters it.
     pub started: bool,
     pub chat: Option<Chat>,
@@ -235,7 +237,7 @@ pub struct RunLoopDeps {
 pub type RunEnded = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 pub struct RunLoop {
-    pub(super) me: Weak<RunLoop>,
+    pub(crate) me: Weak<RunLoop>,
     pub root: PathBuf,
     pub tickets: Arc<Tickets>,
     pub bus: Arc<Bus>,
@@ -475,6 +477,8 @@ impl RunLoop {
         if crate::runs::js::trim(text).starts_with('/') && !opts.peer && opts.slash.is_none() {
             let _ = self.commands(slug, id);
         }
+        // Where the card was when the message came: a park during the snapshot below must still hold the message.
+        let status_before = self.get(slug, id).map(|t| t.status.clone());
         // Rewind needs the folder as it is right before this message: saved quietly, the user's own history untouched.
         // Only when Claude is idle: a message sent while it works steers the run and can't be rewound to anyway.
         if !opts.peer && !opts.host_wake && !opts.follow_up && !crate::runs::js::trim(text).is_empty() && self.run_of(slug, id).is_none()
@@ -483,7 +487,7 @@ impl RunLoop {
             let _ = crate::tickets::writer::block(crate::chat::rewind::take_snapshot(&dir, id, text, crate::chat::rewind::now_ms(), crate::chat::rewind::snapshot_limit_ms()));
         }
         let _g = self.decide.lock();
-        self.chat_now(slug, id, text, opts)
+        self.chat_now(slug, id, text, opts, status_before.as_deref())
     }
 
     fn queued_msg(&self, text: &str, opts: &ChatOptions) -> Map<String, Value> {
@@ -508,7 +512,7 @@ impl RunLoop {
         })?)
     }
 
-    fn chat_now(&self, slug: &str, id: &str, text_in: &str, opts: ChatOptions) -> Result<Arc<Tk>, RunError> {
+    fn chat_now(&self, slug: &str, id: &str, text_in: &str, opts: ChatOptions, status_before: Option<&str>) -> Result<Arc<Tk>, RunError> {
         if self.state.lock().rewinding.contains(&Self::key(slug, id)) {
             return Err(RunError::conflict(rules::REWINDING));
         }
@@ -524,6 +528,13 @@ impl RunLoop {
         }
         if corrupt(&t) {
             return Err(RunError::other("ticket file is corrupt"));
+        }
+        // The user parked the card (Backlog or Done) after sending: nothing runs, the message is kept as not sent.
+        let parked = |s: &str| s == "backlog" || s == "done";
+        if !opts.peer && !opts.host_wake && !opts.follow_up && status_before.is_some_and(|s| !parked(s)) && parked(&t.status) {
+            let mut msg = self.queued_msg(&text, &opts);
+            msg.insert("state".into(), "unsent".into());
+            return self.append_queued(slug, id, msg, Map::new());
         }
         let active = self.run_of(slug, id);
         if opts.fresh {
@@ -784,8 +795,8 @@ impl RunLoop {
                 && !down
                 && !again
             {
-                if ["runStartedAt", "interrupted", "waitingOn", "stalled", "followUpRun"].iter().any(|k| now.is(k)) {
-                    me.patch_quiet(&r.slug, &r.id, obj(json!({ "runStartedAt": null, "interrupted": null, "waitingOn": null, "stalled": null, "followUpRun": null })));
+                if ["runStartedAt", "interrupted", "waitingOn", "permissionAsks", "stalled", "followUpRun"].iter().any(|k| now.is(k)) {
+                    me.patch_quiet(&r.slug, &r.id, obj(json!({ "runStartedAt": null, "interrupted": null, "waitingOn": null, "permissionAsks": null, "stalled": null, "followUpRun": null })));
                 } else {
                     me.tickets.emit(&r.slug, &now);
                 }
@@ -937,15 +948,19 @@ impl RunLoop {
             self.patch(slug, id, obj(json!({ "followUpRun": follow_up_run.unwrap_or(Value::Null) })))?;
         }
         let now = now_iso();
-        let p = match &chat {
+        let mut p = match &chat {
             Some(c) if c.quiet || (run.no_edit && c.act() && !c.host_wake) => {
-                json!({ "error": null, "lastActivity": THINKING_LINE, "runStartedAt": now, "waitingOn": null, "stalled": null })
+                json!({ "error": null, "lastActivity": THINKING_LINE, "runStartedAt": now, "waitingOn": null, "permissionAsks": null, "stalled": null })
             }
             Some(c) if c.refine() => {
-                json!({ "error": null, "lastActivity": THINKING_LINE, "refineStarted": true, "runStartedAt": now, "waitingOn": null, "stalled": null })
+                json!({ "error": null, "lastActivity": THINKING_LINE, "refineStarted": true, "runStartedAt": now, "waitingOn": null, "permissionAsks": null, "stalled": null })
             }
-            _ => json!({ "status": "in_progress", "outcome": null, "error": null, "limit": null, "capHit": null, "lastActivity": "Starting…", "runStartedAt": now, "waitingOn": null, "stalled": null }),
+            _ => json!({ "status": "in_progress", "outcome": null, "error": null, "limit": null, "capHit": null, "lastActivity": "Starting…", "runStartedAt": now, "waitingOn": null, "permissionAsks": null, "stalled": null }),
         };
+        // "/model … from the next run" and the like: this is that run, so the note has done its job.
+        if !chat.as_ref().is_some_and(|c| c.quiet) {
+            p["notice"] = Value::Null;
+        }
         self.patch(slug, id, obj(p))?;
         Ok(())
     }
@@ -1324,5 +1339,50 @@ mod keep_tests {
         let id = main_ticket(&core);
         let _ = runs.chat("b", &id, "carry on", ChatOptions::default());
         assert!(started_fresh(&core, &id), "without keep the cold, big chat starts fresh as before");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn mode_plan_interrupt_and_terminal_are_the_boards_own_commands() {
+        let (_d, core, runs) = board();
+        let mut m = Map::new();
+        m.insert("title".into(), "T".into());
+        m.insert("body".into(), "".into());
+        let id = core.tickets.create("b", m).unwrap().id.clone();
+        let mode = |core: &Core| core.tickets.get("b", &id).unwrap().s("permissionMode").map(str::to_string);
+        runs.chat("b", &id, "/mode acceptedits", ChatOptions::default()).unwrap();
+        assert_eq!(mode(&core).as_deref(), Some("acceptEdits"));
+        runs.chat("b", &id, "/plan", ChatOptions::default()).unwrap();
+        assert_eq!(mode(&core).as_deref(), Some("plan"));
+        assert!(runs.chat("b", &id, "/mode sometimes", ChatOptions::default()).unwrap_err().message.contains("not a permission mode"));
+        assert!(runs.chat("b", &id, "/interrupt", ChatOptions::default()).unwrap_err().message.contains("nothing to interrupt"));
+        assert!(runs.chat("b", &id, "/terminal", ChatOptions::default()).is_err());
+        assert!(core.tickets.get("b", &id).unwrap().s("sessionId").is_none(), "no command starts a run");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_card_parked_while_its_message_was_on_the_way_keeps_the_message_unsent() {
+        let (_d, core, runs) = board();
+        for park in ["backlog", "done"] {
+            let mut m = Map::new();
+            m.insert("title".into(), "T".into());
+            m.insert("body".into(), "".into());
+            let id = core.tickets.create("b", m).unwrap().id.clone();
+            core.tickets.patch("b", &id, obj(json!({ "status": "planning" }))).unwrap();
+            // The park lands after the message was sent, before the board decides what to do with it.
+            let (c, i) = (core.clone(), id.clone());
+            let still: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(move || {
+                c.tickets.patch("b", &i, obj(json!({ "status": park }))).unwrap();
+                true
+            });
+            let r = runs.clone();
+            let i = id.clone();
+            tokio::task::spawn_blocking(move || r.chat("b", &i, "one more thing", ChatOptions { still: Some(still), ..Default::default() })).await.unwrap().unwrap();
+            let t = core.tickets.get("b", &id).unwrap();
+            assert_eq!(t.status, park, "the park stands");
+            assert!(!runs.is_running("b", &id) && t.s("sessionId").is_none(), "nothing runs");
+            let q = queued_of(&t);
+            assert_eq!(q.len(), 1);
+            assert_eq!((msg_state(&q[0]), q[0]["text"].as_str()), ("unsent", Some("one more thing")));
+        }
     }
 }

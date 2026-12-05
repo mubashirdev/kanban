@@ -50,6 +50,31 @@ struct Live {
     shows_interrupted: bool,
 }
 
+/// Longest text of an ask's input kept on the card (a Write's whole file can be huge); the answer uses the full input.
+const ASK_TEXT_MAX: usize = 20_000;
+
+/// One held ask as the card shows it: tool, Claude Code's own wording, the input (long texts cut), the suggested rules.
+fn ask_view(ask: &Value, mask: &crate::tickets::writer::TextMask) -> Value {
+    let req = &ask["request"];
+    let mut input = req.get("input").cloned().unwrap_or(Value::Null);
+    if let Value::Object(m) = &mut input {
+        for v in m.values_mut() {
+            if let Value::String(t) = v {
+                *v = Value::String(mask(js::head16(t, ASK_TEXT_MAX)));
+            }
+        }
+    }
+    json!({
+        "id": ask.get("request_id").cloned().unwrap_or(Value::Null),
+        "tool": req.get("tool_name").cloned().unwrap_or(Value::Null),
+        "title": req.get("display_name").or_else(|| req.get("title")).cloned().unwrap_or(Value::Null),
+        "description": req.get("description").cloned().unwrap_or(Value::Null),
+        "input": input,
+        "suggestions": req.get("permission_suggestions").cloned().unwrap_or(Value::Null),
+        "toolUseId": req.get("tool_use_id").cloned().unwrap_or(Value::Null),
+    })
+}
+
 fn s(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::to_string)
 }
@@ -529,6 +554,10 @@ impl RunLoop {
         o.on_stall = Some(Box::new(move |stalled: bool| me.on_stall(&r, &profile, stalled)));
         let (me, r, lv) = (self.clone(), run.clone(), live.clone());
         o.on_waiting = Some(Box::new(move |tasks: Option<&[BackgroundTask]>| me.on_waiting(&r, &lv, tasks)));
+        let (me, r) = (self.clone(), run.clone());
+        o.on_asks = Some(Box::new(move |asks: &[Value]| me.on_asks(&r, asks)));
+        o.permission_mode = self.permission_mode(&slug, &t);
+        o.ultracode = super::prompt::run_options(Some(&t), Some(&prep.profile), !prep.refine).1;
         let handle = Arc::new(runner::start_run(o));
         run.st.lock().handle = Some(handle.clone());
         // The one-session line is in this run's prompt: a restart during the run resumes with the normal resume prompt.
@@ -703,6 +732,20 @@ impl RunLoop {
         self.patch_quiet(&run.slug, &run.id, p);
     }
 
+    /// Permission asks waiting on the user (`permissionAsks`, null once none wait): what the approval cards show.
+    fn on_asks(&self, run: &Arc<ActiveRun>, asks: &[Value]) {
+        if self.shutting_down() {
+            return;
+        }
+        let list: Vec<Value> = asks.iter().map(|a| ask_view(a, &self.opts.mask)).collect();
+        let mut p = obj(json!({ "permissionAsks": if list.is_empty() { Value::Null } else { Value::Array(list) } }));
+        if let Some(tool) = asks.last().and_then(|a| a.pointer("/request/tool_name")).and_then(Value::as_str) {
+            let what = if tool == "ExitPlanMode" { "Waiting for you to approve the plan".to_string() } else { format!("Waiting for your OK: {tool}") };
+            p.insert("lastActivity".into(), Value::String(what));
+        }
+        self.patch_quiet(&run.slug, &run.id, p);
+    }
+
     /// After the process ended (blocking): what the card shows; Next says whether the board goes on.
     #[allow(clippy::too_many_arguments)]
     fn finish(&self, run: &Arc<ActiveRun>, session: &Session, prep: Prep, out: &RunOutput, handle: &runner::RunHandle, live: Arc<Mutex<Live>>, spend: Arc<Mutex<RunSpend>>, cap: Option<f64>, started_at: &str, healed: bool) -> Next {
@@ -789,6 +832,11 @@ impl RunLoop {
         }
         if let (Some(hit), Some(cap)) = (cap_hit, cap) {
             self.cap_reached(slug, id, base, cap, Some(hit));
+            return Next::Done;
+        }
+        if std::mem::take(&mut run.st.lock().interrupted) {
+            self.note(slug, id, "Interrupted: Claude stopped what it was doing. The chat is kept; send a message to go on.");
+            self.patch_quiet(slug, id, with(json!({ "outcome": "stopped", "error": null, "lastActivity": null })));
             return Next::Done;
         }
         if handle.stopped() {
@@ -880,7 +928,12 @@ impl RunLoop {
             return Next::Done;
         }
         if refine || quiet {
-            self.patch_quiet(slug, id, with(json!({ "lastActivity": null, "error": null })));
+            let mut p = with(json!({ "lastActivity": null, "error": null }));
+            // A Planning reply that finished: an earlier run's "stopped" no longer fits. A quiet one leaves the outcome.
+            if !quiet {
+                p.insert("outcome".into(), Value::Null);
+            }
+            self.patch_quiet(slug, id, p);
             return Next::Done;
         }
         let blocked = result.as_ref().is_some_and(|r| r.status == "blocked");
@@ -1112,13 +1165,17 @@ mod one_session_prompt_tests {
     use tokio::sync::watch;
 
     fn board() -> (tempfile::TempDir, Arc<Core>, Arc<RunLoop>) {
+        board_with("/nonexistent/claude-for-tests", Arc::default())
+    }
+
+    /// `mem`: the tickets the run's folder set-up sees.
+    fn board_with(claude: &str, mem: Arc<MemBoard>) -> (tempfile::TempDir, Arc<Core>, Arc<RunLoop>) {
         let d = tempfile::tempdir().unwrap();
         let project = d.path().join("project");
         std::fs::create_dir_all(d.path().join("profiles/b/tickets")).unwrap();
         std::fs::create_dir_all(&project).unwrap();
         let profile = json!({ "name": "B", "slug": "b", "path": project, "workspace": "folder", "createdAt": "2026-11-01T00:00:00.000Z" });
         std::fs::write(d.path().join("profiles/b/profile.json"), profile.to_string()).unwrap();
-        let mem = MemBoard::default();
         mem.profiles.lock().push(profile);
         let core = Core::new(d.path(), Services::stand_ins());
         let runs = RunLoop::new(RunLoopDeps {
@@ -1126,13 +1183,13 @@ mod one_session_prompt_tests {
             tickets: core.tickets.clone(),
             bus: core.bus.clone(),
             families: Families::new(core.tickets.clone(), core.reads.clone()),
-            git: Git::new(d.path(), Arc::new(mem)),
+            git: Git::new(d.path(), mem),
             sessions: Arc::new(StandIn),
             huddles: Arc::new(StandIn),
             browsers: None,
             devices: Arc::new(StandIn),
             satellite: Arc::new(StandIn),
-            opts: RunLoopOptions::new("/nonexistent/claude-for-tests"),
+            opts: RunLoopOptions::new(claude),
         });
         (d, core, runs)
     }
@@ -1208,5 +1265,39 @@ mod one_session_prompt_tests {
         let refine = Chat { text: "Hi".into(), mode: "refine".into(), user: true, ..Default::default() };
         let (prompt, marked) = prompt_of(&runs, &planning, Some(refine), true).await;
         assert!(!marked && !prompt.contains("This ticket now runs as one session"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_planning_reply_that_finishes_clears_an_earlier_stop() {
+        // A Claude that answers one message and ends with its input.
+        let bin = tempfile::tempdir().unwrap();
+        let claude = bin.path().join("claude");
+        let script = r#"#!/bin/sh
+sid=s-1
+while [ $# -gt 0 ]; do case "$1" in --session-id|--resume) sid="$2"; shift;; esac; shift; done
+read -r _
+echo '{"type":"system","subtype":"init","session_id":"'"$sid"'"}'
+echo '{"type":"user","isReplay":true,"message":{"role":"user","content":"Say hi."}}'
+echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Hi."}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"result":"Hi.","session_id":"'"$sid"'"}'
+cat >/dev/null
+"#;
+        std::fs::write(&claude, script).unwrap();
+        std::fs::set_permissions(&claude, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let mem = Arc::new(MemBoard::default());
+        let (_d, core, runs) = board_with(&claude.to_string_lossy(), mem.clone());
+        let id = make(&core, json!({ "status": "planning", "outcome": "stopped", "notice": "Model set to haiku for this ticket, from the next run." }));
+        mem.tickets.lock().insert(("b".into(), id.clone()), Value::Object(core.tickets.get("b", &id).unwrap().json.clone()));
+        let (r, i) = (runs.clone(), id.clone());
+        tokio::task::spawn_blocking(move || r.chat("b", &i, "Say hi.", Default::default())).await.unwrap().unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while runs.is_running("b", &id) && std::time::Instant::now() < end {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let t = core.tickets.get("b", &id).unwrap();
+        assert!(!runs.is_running("b", &id), "the run ended");
+        assert_eq!(t.status, "planning");
+        assert!(!t.is("error") && !t.is("outcome"), "{:?}", t.json);
+        assert!(!t.is("notice"), "the 'from the next run' note goes once that run starts: {:?}", t.json);
     }
 }

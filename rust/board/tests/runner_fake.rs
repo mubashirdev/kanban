@@ -201,6 +201,26 @@ async fn permission_asks_are_answered_for_the_run_kind() {
 }
 
 #[tokio::test]
+async fn outside_bypass_an_ask_waits_for_the_users_answer() {
+    let Some(e) = env(&[("FAKE_MODE", "asks")]) else { return };
+    let held: Arc<Mutex<Vec<Vec<Value>>>> = Arc::default();
+    let h2 = held.clone();
+    let mut o = opts(&e, stream_args(), Box::new(|_| {}));
+    o.input = Some("open example.com".into());
+    o.permission_mode = "default".into();
+    o.on_asks = Some(Box::new(move |asks| h2.lock().push(asks.to_vec())));
+    let run = runner::start_run(o);
+    until("the Bash ask held", || held.lock().last().is_some_and(|a| a.len() == 1)).await;
+    assert_eq!(held.lock().last().unwrap()[0]["request"]["tool_name"], "Bash");
+    assert!(run.answer("nope", "allow", None).await.is_err());
+    run.answer("c2", "allow", None).await.unwrap();
+    let r = run.wait().await;
+    // Chrome and the board's own tools are allowed without asking; elicitation still gets an error.
+    assert!(results(&r.events).last().unwrap().contains("Asks: mcp__claude-in-chrome__navigate=allow Bash=allow other=error mcp__ckanban__move_ticket=allow"));
+    assert!(held.lock().last().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn a_background_task_keeps_the_run_open_until_claude_picks_its_result_up() {
     let Some(e) = env(&[("FAKE_MODE", "background")]) else { return };
     let waits: Arc<Mutex<Vec<Option<Vec<String>>>>> = Arc::default();
@@ -438,4 +458,17 @@ async fn a_tickets_run_gets_its_own_temp_folder_removed_when_it_ends_or_is_stopp
     let got = rec["env"]["TMPDIR"].as_str().unwrap_or("");
     let inherited = std::env::var("TMPDIR").unwrap_or_default();
     assert!(got == inherited || !got.contains("ckanban-runs"), "{got} is a new run temp folder");
+}
+
+#[tokio::test]
+async fn an_interrupt_before_claudes_turn_starts_still_ends_the_run() {
+    let Some(e) = env(&[("FAKE_MODE", "interrupt_early")]) else { return };
+    let mut o = opts(&e, stream_args(), Box::new(|_| {}));
+    o.input = Some("do it".into());
+    let h = runner::start_run(o);
+    until("claude started", || h.pid().is_some()).await;
+    h.control(serde_json::json!({ "subtype": "interrupt" })).await.expect("interrupt answered");
+    // Claude dropped "do it" unread: the run must not wait for its replay forever.
+    let r = tokio::time::timeout(Duration::from_secs(10), h.wait()).await.expect("the run ended after the interrupt");
+    assert_eq!(r.code, 0, "{}", r.stderr);
 }

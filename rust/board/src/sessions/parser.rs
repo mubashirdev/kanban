@@ -91,6 +91,10 @@ pub struct SessionParser {
     /// Subagents and workflows by tool_use id: the index of their entry (updated in place as results arrive).
     agents: HashMap<String, usize>,
     workflows: HashMap<String, usize>,
+    /// Claude Code's task list (TaskCreate/TaskUpdate): (task id once its result names it, the to-do item).
+    tasks: Vec<(String, Value)>,
+    /// TaskCreate calls waiting for their result ("Task #3 created…"), by tool_use id: the index in `tasks`.
+    task_calls: HashMap<String, usize>,
     hide_output: bool,
     cache: ChatCacheTracker,
     tail: Vec<u8>,
@@ -359,6 +363,10 @@ impl SessionParser {
         if (ty != Some("user") && ty != Some("assistant")) || sidechain {
             return;
         }
+        // Claude Code's own "Run --model to pick a different model" reply: the run's error card says it in the board's words.
+        if ev.get("isApiErrorMessage").and_then(Value::as_bool) == Some(true) && str_at(ev, "error") == Some("model_not_found") {
+            return;
+        }
         let compact = truthy(ev.get("isCompactSummary"));
         if !compact {
             self.cache.add(ev);
@@ -419,6 +427,11 @@ impl SessionParser {
                         self.errored.insert(js::string_or_empty(b.get("tool_use_id")));
                     }
                     let text = || markers::result_text(b.get("content").unwrap_or(&Value::Null));
+                    if let Some(i) = self.task_calls.remove(&id)
+                        && let Some(n) = text().strip_prefix("Task #").and_then(|r| r.split(' ').next()).map(str::to_string)
+                    {
+                        self.tasks[i].0 = n;
+                    }
                     if has_id && self.setups.contains(&id)
                         && let Some(setup) = parse_setup_block(&text())
                     {
@@ -521,9 +534,49 @@ impl SessionParser {
                 if let Some(t) = bid {
                     e.insert("toolUseId".into(), s(t));
                 }
+                // The chat shows the latest to-do list as a checklist.
+                if let Some(todos) = self.todos(&name, b.get("input").unwrap_or(&Value::Null), bid) {
+                    e.insert("todos".into(), todos);
+                }
                 self.push(e);
+            } else if str_at(b, "type") == Some("thinking")
+                && let Some(t) = b.get("thinking").and_then(Value::as_str).map(js::trim).filter(|t| !t.is_empty())
+            {
+                self.push(Self::base(&id, &at, "assistant", "thinking", t));
             }
         }
+    }
+
+    /// The to-do list after a TodoWrite (its whole list) or a TaskCreate/TaskUpdate (the task list so far).
+    fn todos(&mut self, name: &str, input: &Value, tool_use_id: Option<&str>) -> Option<Value> {
+        match name {
+            "TodoWrite" => return input.get("todos").filter(|t| t.is_array()).cloned(),
+            "TaskCreate" => {
+                let content = input.get("subject").cloned().unwrap_or(Value::Null);
+                self.tasks.push((String::new(), json!({ "content": content, "status": "pending", "activeForm": input.get("activeForm") })));
+                if let Some(t) = tool_use_id {
+                    self.task_calls.insert(t.to_string(), self.tasks.len() - 1);
+                }
+            }
+            "TaskUpdate" => {
+                let id = input.get("taskId").map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).unwrap_or_default();
+                let at = self.tasks.iter().position(|(n, _)| *n == id)?;
+                match input.get("status").and_then(Value::as_str) {
+                    Some("deleted") => {
+                        self.tasks.remove(at);
+                        self.task_calls.retain(|_, i| *i != at);
+                        self.task_calls.values_mut().filter(|i| **i > at).for_each(|i| *i -= 1);
+                    }
+                    Some(st) => self.tasks[at].1["status"] = s(st),
+                    None => {}
+                }
+                if let (Some(sub), Some((_, t))) = (input.get("subject"), self.tasks.get_mut(at)) {
+                    t["content"] = sub.clone();
+                }
+            }
+            _ => return None,
+        }
+        Some(Value::Array(self.tasks.iter().map(|(_, t)| t.clone()).collect()))
     }
 
     /// The session as parsed so far (the same `Arc` until more lines arrive).
@@ -712,5 +765,18 @@ mod tests {
         assert_eq!(pending_since(&list)["pendingKeys"], json!(["k2"]));
         // No key box: nothing pending.
         assert_eq!(pending_since(&[entry("u", "user", json!({}))])["pendingKeys"], json!([]));
+    }
+
+    #[test]
+    fn claude_codes_unknown_model_reply_is_left_out() {
+        let lines = [
+            json!({ "type": "user", "uuid": "u1", "timestamp": "2026-12-05T01:35:25Z", "message": { "role": "user", "content": "Say hi." } }),
+            json!({ "type": "assistant", "uuid": "a1", "timestamp": "2026-12-05T01:35:26Z", "isApiErrorMessage": true, "error": "model_not_found",
+                "message": { "role": "assistant", "model": "<synthetic>", "content": [{ "type": "text", "text": "Run --model to pick a different model." }] } }),
+        ];
+        let raw: String = lines.iter().map(|l| l.to_string() + "\n").collect();
+        let parsed = parse_session(&raw);
+        let uuids: Vec<&str> = parsed.entries.iter().filter_map(|e| e["uuid"].as_str()).collect();
+        assert_eq!(uuids, ["u1"]);
     }
 }

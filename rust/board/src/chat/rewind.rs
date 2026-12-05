@@ -88,7 +88,7 @@ async fn git(args: &[&str], dir: &Path) -> RunResult {
     run(args, dir, &[], None).await
 }
 
-/// `withIndex` set-up: a throwaway index (a copy of `seed`'s real one when given), so the folder's staged changes are
+/// `withIndex` set-up: a throwaway index (a copy of the real one when `seed`), so the folder's staged changes are
 /// never touched. The folder holding it goes when the guard drops.
 struct TempIndex {
     dir: PathBuf,
@@ -102,14 +102,19 @@ impl Drop for TempIndex {
 }
 
 impl TempIndex {
-    async fn new(seed: Option<&Path>) -> std::io::Result<TempIndex> {
-        let dir = std::env::temp_dir().join(format!("ck-rewind-{}", crate::git::landing::random_uuid()));
+    /// In `repo`'s own git folder: in the system temp folder `git add -A` took 40 s and more on macOS.
+    async fn new(repo: &Path, seed: bool) -> std::io::Result<TempIndex> {
+        let at = git(&["git", "rev-parse", "--git-path", &format!("ck-rewind-{}", crate::git::landing::random_uuid())], repo).await;
+        if !at.ok() || at.out().is_empty() {
+            return Err(std::io::Error::other(format!("git rev-parse failed: {}", at.stderr.trim())));
+        }
+        let dir = repo.join(at.out());
         std::fs::create_dir_all(&dir)?;
         let index = dir.join("index");
-        if let Some(seed) = seed {
-            let real = git(&["git", "rev-parse", "--git-path", "index"], seed).await;
+        if seed {
+            let real = git(&["git", "rev-parse", "--git-path", "index"], repo).await;
             if real.ok() && !real.out().is_empty() {
-                let p = seed.join(real.out());
+                let p = repo.join(real.out());
                 if p.exists() {
                     let _ = std::fs::copy(&p, &index);
                 }
@@ -160,7 +165,7 @@ async fn save_folder(dir: &Path, r: &str, message: &str, limit_ms: u64) -> Optio
     let deadline = Instant::now() + Duration::from_millis(limit_ms);
     let end = Some(deadline);
     history_top(dir).await?;
-    let idx = TempIndex::new(Some(dir)).await.ok()?;
+    let idx = TempIndex::new(dir, true).await.ok()?;
     let env = idx.env();
     let tree = current_tree(dir, &env, end).await?;
     let ct: Vec<&str> = GIT.iter().copied().chain(["commit-tree", tree.as_str(), "-m", message]).collect();
@@ -228,7 +233,7 @@ impl FileChange {
 pub async fn changes_since(dir: &Path, r: &str) -> Option<Vec<FileChange>> {
     let top = history_top(dir).await?;
     let prefix = git(&["git", "rev-parse", "--show-prefix"], dir).await.out().to_string();
-    let idx = TempIndex::new(Some(dir)).await.ok()?;
+    let idx = TempIndex::new(dir, true).await.ok()?;
     let tree = current_tree(dir, &idx.env(), None).await?;
     let mut args = vec!["git", "diff-tree", "-r", "-z", "--name-status", "--no-renames", r, tree.as_str()];
     if !prefix.is_empty() {
@@ -255,7 +260,7 @@ pub async fn restore_snapshot(dir: &Path, r: &str) -> Result<Vec<FileChange>, St
     let Some(changes) = changes_since(dir, r).await else { return Err("Couldn't compare the files with the earlier point.".into()) };
     let back: Vec<&str> = changes.iter().filter(|c| c.status != 'A').map(|c| c.path.as_str()).collect();
     {
-        let idx = TempIndex::new(None).await.map_err(|e| e.to_string())?;
+        let idx = TempIndex::new(&top, false).await.map_err(|e| e.to_string())?;
         let env = idx.env();
         let rt: Vec<&str> = GIT.iter().copied().chain(["read-tree", r]).collect();
         let read = run(&rt, &top, &env, None).await;
@@ -637,5 +642,26 @@ mod tests {
         assert!(cut_session(raw, "b").is_none());
         assert_eq!(text_key(" x /tmp/attachments/0123456789abcdef0123456789abcdef.png "), text_key("x 0123456789abcdef0123456789abcdef.png"));
         assert_eq!(text_key("hello").len(), 12);
+    }
+
+    #[tokio::test]
+    async fn snapshot_compare_and_restore_keep_their_index_in_the_git_folder() {
+        use crate::git::repo::tests::{make_repo, sh};
+        let t = tempfile::tempdir().unwrap();
+        let repo = make_repo(t.path(), "repo").await;
+        std::fs::write(repo.join("README.md"), "edited\n").unwrap();
+        let r = take_snapshot(&repo, "t1", "hi", 1, 60_000).await.expect("snapshot");
+        std::fs::write(repo.join("README.md"), "later\n").unwrap();
+        std::fs::write(repo.join("new.txt"), "n\n").unwrap();
+        let mut changed: Vec<(String, char)> = changes_since(&repo, &r).await.unwrap().into_iter().map(|c| (c.path, c.status)).collect();
+        changed.sort();
+        assert_eq!(changed, [("README.md".to_string(), 'M'), ("new.txt".to_string(), 'A')]);
+        restore_snapshot(&repo, &r).await.unwrap();
+        assert_eq!(std::fs::read_to_string(repo.join("README.md")).unwrap(), "edited\n");
+        assert!(!repo.join("new.txt").exists());
+        // The folder's own staged state is untouched and no throwaway index is left behind.
+        assert_eq!(sh(&repo, &["status", "--porcelain"]).await, "M README.md");
+        let left: Vec<String> = std::fs::read_dir(repo.join(".git")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert!(!left.iter().any(|n| n.starts_with("ck-rewind-")), "{left:?}");
     }
 }

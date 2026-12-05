@@ -369,13 +369,10 @@ pub fn list_outputs(dir: &Path) -> std::io::Result<Vec<Value>> {
 
 /// `store.outputPath`: an output file by name, None when it is missing, not a file or outside the outputs folder.
 pub fn output_path(dir: &Path, name: &str) -> Option<PathBuf> {
-    let file = normalize(&dir.join(name));
-    let mut prefix = dir.as_os_str().to_owned();
-    prefix.push("/");
-    if !file.as_os_str().to_string_lossy().starts_with(&*prefix.to_string_lossy()) {
-        return None;
-    }
-    std::fs::metadata(&file).ok().filter(|m| m.is_file()).map(|_| file)
+    // Real paths, as `resolve_inside`: a symlink in the folder can't lead out of it.
+    let real_dir = std::fs::canonicalize(dir).ok()?;
+    let file = std::fs::canonicalize(dir.join(name)).ok()?;
+    (file.starts_with(&real_dir) && file.is_file()).then_some(file)
 }
 
 /// `OUTPUT_IMAGE_TYPES`: raster images get their real type so the Outputs tab can preview them.
@@ -525,6 +522,11 @@ mod tests {
         assert!(output_path(&out, "../outputs/a.md").is_some());
         assert!(output_path(&out, "../x").is_none());
         assert!(output_path(&out, "sub").is_none());
+        // A link to a file outside the folder is not an output.
+        write(t.path(), "secret.txt", "s");
+        std::os::unix::fs::symlink(t.path().join("secret.txt"), out.join("hostlink.txt")).unwrap();
+        assert!(output_path(&out, "hostlink.txt").is_none());
+        assert!(output_path(&out, "loop/secret.txt").is_none());
         assert_eq!(raw_headers(Path::new("/x/p.PNG"), false)[0].1, "image/png");
         let h = raw_headers(Path::new("/x/page.svg"), true);
         assert_eq!(h[0].1, "text/plain; charset=utf-8");

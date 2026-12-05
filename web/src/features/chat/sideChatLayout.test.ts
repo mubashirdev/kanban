@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BOARD_KEEP, BOARD_MIN, boardHidesBelow, clampChatWidth, COLUMN_DEFAULT, COLUMN_MAX, COLUMN_MIN, TICKET_MIN, ticketBeside } from "./sideChatLayout";
+import { BOARD_KEEP, BOARD_MIN, boardHidesBelow, clampChatWidth, COLUMN_DEFAULT, COLUMN_MAX, COLUMN_MIN, TICKET_MIN, TICKET_ROOMY, ticketBeside } from "./sideChatLayout";
 
 test("clampChatWidth keeps the column within its limits", () => {
   expect(clampChatWidth(500, 1600)).toBe(500);
@@ -39,14 +39,23 @@ test("ticketBeside: the board shrinks first, then hides; the ticket keeps its wi
 });
 
 test("ticketBeside: the default width gives way so the board keeps a column", () => {
-  expect(ticketBeside(1000, 1120, false)).toEqual({ width: 1000 - BOARD_KEEP, boardHidden: false });
-  expect(ticketBeside(TICKET_MIN + BOARD_KEEP, 1120, false)).toEqual({ width: TICKET_MIN, boardHidden: false });
-  expect(ticketBeside(2000, 900, false)).toEqual({ width: 900, boardHidden: false });
+  expect(ticketBeside(1400, 1120, false)).toEqual({ width: 1400 - BOARD_KEEP, boardHidden: false });
+  expect(ticketBeside(TICKET_ROOMY + BOARD_KEEP, 1120, false)).toEqual({ width: TICKET_ROOMY, boardHidden: false });
+  expect(ticketBeside(2000, 1100, false)).toEqual({ width: 1100, boardHidden: false });
+});
+
+test("ticketBeside: the default ticket never squeezes under TICKET_ROOMY to keep the board (1440 window, 440 column)", () => {
+  // Before: a 680px ticket beside a 320px board strip, leaving the chat about 418px next to the details.
+  expect(ticketBeside(1440 - COLUMN_DEFAULT, 720, false)).toEqual({ width: 1000, boardHidden: true });
+  expect(ticketBeside(TICKET_ROOMY + BOARD_KEEP - 1, 1120, false)).toEqual({ width: TICKET_ROOMY + BOARD_KEEP - 1, boardHidden: true });
+  expect(ticketBeside(2000, 900, false)).toEqual({ width: TICKET_ROOMY, boardHidden: false });
+  // A width the user dragged to still keeps the board down to TICKET_MIN.
+  expect(ticketBeside(1000, 680, true)).toEqual({ width: 680, boardHidden: false });
 });
 
 test("boardHidesBelow: the window width where a ticket beside the column starts hiding the board", () => {
-  expect(boardHidesBelow(COLUMN_DEFAULT)).toBe(1400);
-  expect(boardHidesBelow(COLUMN_MIN)).toBe(1280);
+  expect(boardHidesBelow(COLUMN_DEFAULT)).toBe(1720);
+  expect(boardHidesBelow(COLUMN_MIN)).toBe(1600);
   // At that width the default ticket just fits beside the board.
   const w = boardHidesBelow(COLUMN_DEFAULT);
   expect(ticketBeside(w - clampChatWidth(COLUMN_DEFAULT, w, true), 1120, false).boardHidden).toBe(false);

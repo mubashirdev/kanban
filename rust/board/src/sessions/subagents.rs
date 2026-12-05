@@ -31,10 +31,27 @@ pub fn tool_label(block: &Value) -> String {
     let arg = input
         .and_then(Value::as_object)
         .and_then(|o| TOOL_ARG_KEYS.iter().find_map(|k| o.get(*k).and_then(Value::as_str).filter(|s| !s.is_empty())))
-        .map(|s| js::cut16(s.split('\n').next().unwrap_or(""), 120).to_string())
+        .map(|s| js::cut16(&ticket_relative(s.split('\n').next().unwrap_or("")), 120).to_string())
         .unwrap_or_default();
     let name = js_str_opt(block.get("name"));
     if arg.is_empty() { name } else { format!("{name}: {arg}") }
+}
+
+/// Paths inside a ticket's copy of the folder (`…/.ckanban-worktrees/<board>/<ticket>/x`) shown from that copy (`x`).
+fn ticket_relative(text: &str) -> String {
+    const MARK: &str = "/.ckanban-worktrees/";
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find(MARK) {
+        let start = rest[..i].rfind(|c: char| c.is_whitespace() || c == '"' || c == '\'').map_or(0, |j| j + 1);
+        let after = &rest[i + MARK.len()..];
+        // Board and ticket folders; without both it isn't a ticket path, so it stays as it is.
+        let Some(end) = after.match_indices('/').nth(1).map(|(j, _)| i + MARK.len() + j + 1) else { break };
+        out.push_str(&rest[..start]);
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Intermediate messages are clipped: the row is a progress view, the full report shows as the result.
@@ -342,3 +359,18 @@ pub fn settle_agent(a: &Obj, run_active: bool, now_ms: f64) -> Obj {
 
 /// Steps a chat row gets up front; the rest load on "show all".
 pub const AGENT_STEP_TAIL: usize = 20;
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn tool_labels_show_paths_from_the_tickets_copy() {
+        let edit = json!({ "name": "Edit", "input": { "file_path": "/private/tmp/x/.ckanban-worktrees/audit-a/t_20261204_9b2j/src/math.js" } });
+        assert_eq!(super::tool_label(&edit), "Edit: src/math.js");
+        let bash = json!({ "name": "Bash", "input": { "command": "cat /a/.ckanban-worktrees/b/t_1/x.txt \"/a/.ckanban-worktrees/b/t_1/y z.txt\"" } });
+        assert_eq!(super::tool_label(&bash), "Bash: cat x.txt \"y z.txt\"");
+        let other = json!({ "name": "Read", "input": { "file_path": "/home/me/notes.md" } });
+        assert_eq!(super::tool_label(&other), "Read: /home/me/notes.md");
+    }
+}

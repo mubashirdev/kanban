@@ -118,6 +118,8 @@ export interface Ticket {
   runStartedAt?: string | null;
   /** Claude ended its turn and waits for these background tasks; it resumes when they finish. */
   waitingOn?: { id: string; description: string; startedAt: string }[] | null;
+  /** Permission asks the running chat holds for the user (oldest first): Allow, Deny or Always allow. ExitPlanMode is the plan. */
+  permissionAsks?: PermissionAsk[] | null;
   runCount: number;
   error: string | null;
   /** Non-fatal heads-up about how the ticket runs (e.g. no worktree yet); dismissible. */
@@ -128,6 +130,8 @@ export interface Ticket {
   effort?: string | null;
   /** Ultracode for this ticket (true/false), or null for the board's. */
   ultracode?: boolean | null;
+  /** Claude Code permission mode for this ticket's runs; missing or null is bypassPermissions (never asks). */
+  permissionMode?: PermissionMode | null;
   /** Chrome for its runs: a deviceId from More → Browsers, "ask", or null (the ticket above it, else the board). */
   chrome?: string | null;
   /** The Chrome a ticket above it picked (a tool step follows its main ticket's); null: the board's. */
@@ -376,4 +380,19 @@ export interface Proposal {
   partOf?: string | null;
   /** A small job: starting the work makes this main ticket do it itself as one session. */
   oneSession?: true;
+}
+
+export type PermissionMode = "bypassPermissions" | "default" | "acceptEdits" | "plan" | "auto";
+
+/** A Claude Code permission rule change it suggests for "Always allow" (`permission_suggestions`). */
+export interface PermissionSuggestion { type: string; mode?: string; destination?: string; rules?: { toolName: string; ruleContent?: string }[]; behavior?: string }
+
+export interface PermissionAsk {
+  id: string;
+  tool: string;
+  title?: string | null;
+  description?: string | null;
+  input: Record<string, unknown> | null;
+  suggestions?: PermissionSuggestion[] | null;
+  toolUseId?: string | null;
 }

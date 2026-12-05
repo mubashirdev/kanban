@@ -21,18 +21,6 @@ pub const TICKET_KINDS: [&str; 8] = ["explore", "build", "test", "review", "fix"
 /// A planner restarts a child at most this often (`MAX_RETRIES`).
 pub const MAX_RETRIES: f64 = 3.0;
 
-/// `KIND_DEFAULTS`: the kinds with their default model and effort, in Bun's order.
-pub const KIND_DEFAULTS: [(&str, &str, &str); 8] = [
-    ("explore", "sonnet", "medium"),
-    ("build", "opus", "medium"),
-    ("fix", "opus", "medium"),
-    ("test", "opus", "medium"),
-    ("review", "fable", "high"),
-    ("with_you", "sonnet", "medium"),
-    ("group", "sonnet", "low"),
-    ("round", "sonnet", "low"),
-];
-
 const MODEL_ALIASES: [&str; 5] = ["fable", "opus", "sonnet", "haiku", "opusplan"];
 pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
@@ -60,17 +48,12 @@ pub fn valid_effort(name: &str) -> bool {
     EFFORTS.contains(&name)
 }
 
-/// `kindDefaults(kind, profile)`: a tool ticket's model and effort from its kind (the board's Task models override,
-/// else the default). None for no kind or an unknown one.
+/// The board's Task models pick (model and effort) for a kind of tool ticket; None when the user set none.
 pub fn kind_defaults(kind: Option<&str>, task_models: Option<&Value>) -> Option<(String, String)> {
     let kind = kind.filter(|k| !k.is_empty())?;
-    let (_, model, effort) = KIND_DEFAULTS.iter().find(|(k, _, _)| *k == kind)?;
     let o = task_models.and_then(|v| v.get(kind));
     let text = |k: &str| o.and_then(|o| o.get(k)).and_then(Value::as_str).filter(|s| !s.is_empty());
-    Some(match (text("model"), text("effort")) {
-        (Some(m), Some(e)) => (m.to_string(), e.to_string()),
-        _ => (model.to_string(), effort.to_string()),
-    })
+    Some((text("model")?.to_string(), text("effort")?.to_string()))
 }
 
 /// `s.replace(/\s+/g, sep)` with JavaScript's `\s`.
@@ -255,7 +238,7 @@ mod tests {
     fn models_and_kinds() {
         assert!(valid_model("opus") && valid_model("Opus[1m]") && valid_model("claude-opus-5-5"));
         assert!(!valid_model("gpt") && !valid_model("claude-"));
-        assert_eq!(kind_defaults(Some("review"), None), Some(("fable".into(), "high".into())));
+        assert_eq!(kind_defaults(Some("review"), None), None, "no pick of the user's: the task follows its main ticket");
         let o = json!({ "build": { "model": "sonnet", "effort": "low" } });
         assert_eq!(kind_defaults(Some("build"), Some(&o)), Some(("sonnet".into(), "low".into())));
         assert_eq!(kind_defaults(Some("nope"), None), None);

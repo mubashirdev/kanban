@@ -1,4 +1,4 @@
-import { EFFORTS, KIND_DEFAULTS, MODELS, modelOptions, setLearnedVersions, taskModel, TASK_ROWS, type ModelPick, type TaskModels } from "../../lib/models";
+import { EFFORTS, MODELS, modelOptions, setLearnedVersions, taskModel, TASK_ROWS, type ModelPick, type TaskModels } from "../../lib/models";
 import { useEffect, useId, useMemo, useState } from "react";
 import { api, type ClaudeProject, type Profile, type RepoKind, type SetupDetection, type Workspace } from "../../lib/api";
 import { capInputText, parseCap } from "../usage/capText";
@@ -10,10 +10,13 @@ import { timeAgo } from "../../lib/time";
 import { VersionHistoryOffer } from "../board/VersionHistoryOffer";
 
 
-/** The table's picks as the board's setting: every kind of each row (the server keeps only the ones off their default). */
+/** No pick: the task runs on its main ticket's model and effort. */
+const FOLLOW: ModelPick = { model: "", effort: "" };
+
+/** The table's picks as the board's setting: every kind of each row the user picked a model for. */
 function taskModelsOf(picks: ModelPick[]): TaskModels {
   const out: TaskModels = {};
-  TASK_ROWS.forEach((r, i) => r.kinds.forEach((k) => { out[k] = picks[i]; }));
+  TASK_ROWS.forEach((r, i) => { if (picks[i].model) r.kinds.forEach((k) => { out[k] = picks[i]; }); });
   return out;
 }
 
@@ -39,9 +42,14 @@ export function ProfileDialog({ profile, onClose, onSaved, onDeleted, onOpenTeam
   const [model, setModel] = useState(profile?.model ?? "");
   const [mainModel, setMainModel] = useState(profile?.mainModel ?? "");
   // Task models: one pick per row of the table (a row's first kind; saving sets every kind of the row).
-  const [taskPicks, setTaskPicks] = useState<ModelPick[]>(() => TASK_ROWS.map((r) => taskModel(r.kinds[0], profile?.taskModels)));
-  const taskPicksDefault = TASK_ROWS.every((r, i) => taskPicks[i].model === KIND_DEFAULTS[r.kinds[0]].model && taskPicks[i].effort === KIND_DEFAULTS[r.kinds[0]].effort);
-  const setTaskPick = (i: number, patch: Partial<ModelPick>) => setTaskPicks((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const [taskPicks, setTaskPicks] = useState<ModelPick[]>(() => TASK_ROWS.map((r) => taskModel(r.kinds[0], profile?.taskModels) ?? FOLLOW));
+  const taskPicksDefault = taskPicks.every((p) => !p.model);
+  // Picking a model gives the row an effort (medium) if it had none; "Same as the main ticket" clears both.
+  const setTaskPick = (i: number, patch: Partial<ModelPick>) => setTaskPicks((ps) => ps.map((p, j) => {
+    if (j !== i) return p;
+    const next = { ...p, ...patch };
+    return !next.model ? FOLLOW : { ...next, effort: next.effort || "medium" };
+  }));
   const [freshText, setFreshText] = useState(profile?.freshChatTokens ? String(Math.round(profile.freshChatTokens / 1000)) : "");
   const freshK = freshText.trim() ? Number(freshText) : null;
   const freshError = freshK !== null && !(freshK > 0 && freshK <= 10_000) ? "Enter a chat size in thousands, like 150, or leave it empty." : null;
@@ -404,7 +412,7 @@ export function ProfileDialog({ profile, onClose, onSaved, onDeleted, onOpenTeam
             </label>
             <div className="field task-models">
               <span className="field-label">Task models</span>
-              <span className="muted small">Which Claude model each kind of task uses on this board. Names always mean the newest version.</span>
+              <span className="muted small">Tasks run on their main ticket's model and effort unless you pick one for their kind here. Names always mean the newest version.</span>
               <table className="task-models-table">
                 <thead><tr><th>Task</th><th>Model</th><th>Effort</th></tr></thead>
                 <tbody>
@@ -413,11 +421,13 @@ export function ProfileDialog({ profile, onClose, onSaved, onDeleted, onOpenTeam
                       <td>{r.label}<span className="muted small task-what">{r.what}</span></td>
                       <td>
                         <Select ariaLabel={`${r.label} model`} className="roster-select" value={taskPicks[i].model}
-                          onChange={(v) => setTaskPick(i, { model: v })} options={modelOptions(taskPicks[i].model)} />
+                          onChange={(v) => setTaskPick(i, { model: v })} options={[{ value: "", label: "Same as the main ticket" }, ...modelOptions(taskPicks[i].model)]} />
                       </td>
                       <td>
-                        <Select ariaLabel={`${r.label} effort`} className="roster-select" value={taskPicks[i].effort}
-                          onChange={(v) => setTaskPick(i, { effort: v })} options={EFFORTS.map((e) => ({ value: e, label: e }))} />
+                        {taskPicks[i].model
+                          ? <Select ariaLabel={`${r.label} effort`} className="roster-select" value={taskPicks[i].effort}
+                              onChange={(v) => setTaskPick(i, { effort: v })} options={EFFORTS.map((e) => ({ value: e, label: e }))} />
+                          : <span className="muted small">Same</span>}
                       </td>
                     </tr>
                   ))}
@@ -425,7 +435,7 @@ export function ProfileDialog({ profile, onClose, onSaved, onDeleted, onOpenTeam
               </table>
               <div className="task-models-foot">
                 <button type="button" className="btn small" disabled={taskPicksDefault}
-                  onClick={() => setTaskPicks(TASK_ROWS.map((r) => KIND_DEFAULTS[r.kinds[0]]))}>Reset to defaults</button>
+                  onClick={() => setTaskPicks(TASK_ROWS.map(() => FOLLOW))}>All follow the main ticket</button>
                 <span className="muted small">A model the main ticket picks for one task still wins. Applies to new tasks.</span>
               </div>
             </div>

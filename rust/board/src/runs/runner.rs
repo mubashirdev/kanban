@@ -61,7 +61,14 @@ pub struct BuildArgs {
     pub tools: Option<Vec<String>>,
     pub strict_mcp: bool,
     pub no_chrome: bool,
+    /// A ticket run's permission mode (`PERMISSION_MODES`); None: bypassPermissions without the flag that lets a run
+    /// switch to it later.
+    pub permission_mode: Option<String>,
 }
+
+/// The modes a ticket can run in (`--permission-mode`); bypassPermissions is the default.
+pub const PERMISSION_MODES: [&str; 5] = ["bypassPermissions", "default", "acceptEdits", "plan", "auto"];
+pub const BYPASS: &str = "bypassPermissions";
 
 fn set(s: &Option<String>) -> Option<&str> {
     s.as_deref().filter(|x| !x.is_empty())
@@ -73,7 +80,7 @@ pub fn build_args(o: &BuildArgs) -> Vec<String> {
     // back when Claude picks it up; --include-partial-messages gives token-level events for live replies.
     let mut a: Vec<String> = [
         "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--replay-user-messages",
-        "--include-partial-messages", "--permission-mode", "bypassPermissions", "--disallowedTools",
+        "--include-partial-messages", "--permission-mode", set(&o.permission_mode).unwrap_or(BYPASS), "--disallowedTools",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -111,6 +118,11 @@ pub fn build_args(o: &BuildArgs) -> Vec<String> {
     }
     // Claude in Chrome: its permission asks reach the board as control requests (see control_response).
     a.extend([if o.no_chrome { "--no-chrome" } else { "--chrome" }.into(), "--permission-prompt-tool".into(), "stdio".into()]);
+    // A ticket run: the user can switch it to bypassPermissions later (set_permission_mode fails without the flag),
+    // and its chat shows Claude's thinking (-p leaves the text out otherwise).
+    if o.permission_mode.is_some() {
+        a.extend(["--thinking-display", "summarized", "--allow-dangerously-skip-permissions"].map(String::from));
+    }
     a
 }
 
@@ -135,10 +147,24 @@ fn board_tool(tool: &str, list: &[&str]) -> bool {
     tool.strip_prefix("mcp__ckanban__").is_some_and(|t| list.contains(&t))
 }
 
+/// The asks the board says yes to itself: Claude in Chrome, the huddle, schedule and job tools, in Planning the board
+/// tools too.
+fn board_allows(tool: &str, planning: bool) -> bool {
+    tool.starts_with(CHROME_TOOL)
+        || board_tool(tool, &HUDDLE_TOOLS)
+        || board_tool(tool, &SCHEDULE_JOB_TOOLS)
+        || (planning && board_tool(tool, &PLANNING_BOARD_TOOLS))
+}
+
 /// `controlResponse`: the board's answer to a control request from Claude. Permission asks for Claude in Chrome, the
 /// huddle tools and the schedule and job tools are allowed, in a Planning run the board tools too; every other ask is
 /// denied; anything else gets an error so Claude never waits on the board.
 pub fn control_response(ev: &Value, planning: bool) -> Value {
+    control_answer(ev, planning, false)
+}
+
+/// `control_response`, or with `allow` set an allow whatever the tool.
+fn control_answer(ev: &Value, planning: bool, allow: bool) -> Value {
     let req = ev.get("request");
     let id = ev.get("request_id");
     let mut response = Map::new();
@@ -154,10 +180,7 @@ pub fn control_response(ev: &Value, planning: bool) -> Value {
     }
     let req = req.expect("checked above");
     let tool = req.get("tool_name").and_then(Value::as_str).unwrap_or("");
-    let allow = tool.starts_with(CHROME_TOOL)
-        || board_tool(tool, &HUDDLE_TOOLS)
-        || board_tool(tool, &SCHEDULE_JOB_TOOLS)
-        || (planning && board_tool(tool, &PLANNING_BOARD_TOOLS));
+    let allow = allow || board_allows(tool, planning);
     response.insert("subtype".into(), "success".into());
     if let Some(id) = id {
         response.insert("request_id".into(), id.clone());
@@ -223,6 +246,8 @@ pub struct RunOutput {
 pub type OnEvent = Box<dyn FnMut(&Value) + Send>;
 pub type OnWaiting = Box<dyn FnMut(Option<&[BackgroundTask]>) + Send>;
 pub type OnStall = Box<dyn FnMut(bool) + Send>;
+/// The permission asks waiting on the user now (`{request_id, request}` each, oldest first); empty once none wait.
+pub type OnAsks = Box<dyn FnMut(&[Value]) + Send>;
 
 /// What `start_run` takes (`startRun`'s options).
 pub struct RunOptions {
@@ -247,6 +272,13 @@ pub struct RunOptions {
     /// Watchdog: no output for this long marks the run stalled (`on_stall(true)`); output resumes it. 0: off.
     pub stall_ms: u64,
     pub on_stall: Option<OnStall>,
+    /// A ticket run: outside bypassPermissions, permission asks the board doesn't answer itself wait for the user
+    /// (`RunHandle::answer`). None: every such ask is denied at once.
+    pub on_asks: Option<OnAsks>,
+    /// The mode the run starts in (`BuildArgs::permission_mode`).
+    pub permission_mode: String,
+    /// Ultracode is on: its workflows are allowed without asking.
+    pub ultracode: bool,
 }
 
 impl RunOptions {
@@ -265,6 +297,9 @@ impl RunOptions {
             idle_ms: 0,
             stall_ms: 0,
             on_stall: None,
+            on_asks: None,
+            permission_mode: BYPASS.into(),
+            ultracode: false,
         }
     }
 }
@@ -274,6 +309,8 @@ type ControlReply = oneshot::Sender<Result<(), String>>;
 enum Cmd {
     Write { text: String, local: bool },
     Control { request: Value, reply: ControlReply },
+    /// The user's answer to a held permission ask: "allow", "always" (allow plus Claude Code's suggested rules) or "deny".
+    Answer { id: String, decision: String, message: Option<String>, reply: ControlReply },
     EndWhenIdle,
     KeepWaiting,
     Stop,
@@ -346,6 +383,21 @@ impl RunHandle {
     /// Stops one background task (a workflow, a background agent) and keeps the run going (a stop_task control
     /// request). Ok, or the error Claude Code gave (also when input is closed or it doesn't answer).
     pub async fn stop_task(&self, task_id: &str) -> Result<(), String> {
+        self.control(json!({ "subtype": "stop_task", "task_id": task_id })).await
+    }
+
+    /// Sends Claude Code a control request (interrupt, set_model, set_permission_mode...) and waits for its answer.
+    pub async fn control(&self, request: Value) -> Result<(), String> {
+        self.queue_reply(|reply| Cmd::Control { request, reply }).await
+    }
+
+    /// Answers a permission ask the run holds for the user (`OnAsks`).
+    pub async fn answer(&self, id: &str, decision: &str, message: Option<String>) -> Result<(), String> {
+        let (id, decision) = (id.to_string(), decision.to_string());
+        self.queue_reply(|reply| Cmd::Answer { id, decision, message, reply }).await
+    }
+
+    async fn queue_reply(&self, cmd: impl FnOnce(ControlReply) -> Cmd) -> Result<(), String> {
         if self.stopped() {
             return Err("the run is stopping".into());
         }
@@ -355,7 +407,7 @@ impl RunHandle {
             if !g.open {
                 return Err("the run is finishing".into());
             }
-            g.queue.push_back(Cmd::Control { request: json!({ "subtype": "stop_task", "task_id": task_id }), reply: tx });
+            g.queue.push_back(cmd(tx));
         }
         self.ctl.wake.notify_one();
         rx.await.unwrap_or_else(|_| Err("the run ended".into()))
@@ -431,8 +483,15 @@ struct Run {
     idle_timer: Option<Instant>,
     stalled: bool,
     stall_at: Option<Instant>,
-    pending: HashMap<String, (ControlReply, Instant)>,
+    /// Board requests waiting for Claude Code's answer: the reply, its deadline, the mode a set_permission_mode sets.
+    pending: HashMap<String, (ControlReply, Instant, Option<String>)>,
     requests: u64,
+    /// The permission mode now (it changes with set_permission_mode and an approved plan).
+    mode: String,
+    /// Permission asks held for the user, oldest first.
+    asks: Vec<Value>,
+    /// An interrupt was sent: Claude drops messages it hasn't read yet, so its next result leaves nothing unread.
+    interrupting: bool,
     kill_at: Option<Instant>,
     exited: bool,
 }
@@ -542,7 +601,12 @@ impl Run {
                     let _ = reply.send(Err("the run is finishing".into()));
                     return;
                 }
-                self.pending.insert(id, (reply, Instant::now() + Duration::from_millis(CONTROL_TIMEOUT_MS)));
+                self.interrupting |= request.get("subtype").and_then(Value::as_str) == Some("interrupt");
+                let mode = (request.get("subtype").and_then(Value::as_str) == Some("set_permission_mode")).then(|| request.get("mode").and_then(Value::as_str).unwrap_or("").to_string());
+                self.pending.insert(id, (reply, Instant::now() + Duration::from_millis(CONTROL_TIMEOUT_MS), mode));
+            }
+            Cmd::Answer { id, decision, message, reply } => {
+                let _ = reply.send(self.answer_ask(&id, &decision, message));
             }
             Cmd::EndWhenIdle => {
                 self.keep_ms = 0;
@@ -563,6 +627,65 @@ impl Run {
                     self.kill_at = Some(Instant::now() + KILL_AFTER);
                 }
             }
+        }
+    }
+
+    fn report_asks(&mut self) {
+        let asks = self.asks.clone();
+        if let Some(f) = self.opts.on_asks.as_mut() {
+            f(&asks);
+        }
+    }
+
+    /// A permission ask from Claude: answered at once (bypassPermissions, a run without `on_asks`, or a tool the board
+    /// allows itself), else held for the user.
+    fn ask(&mut self, ev: &Value) {
+        let req = ev.get("request");
+        let can_use = req.and_then(|r| r.get("subtype")).and_then(Value::as_str) == Some("can_use_tool");
+        if !can_use || self.opts.on_asks.is_none() || self.mode == BYPASS {
+            let answer = js::stringify(&control_response(ev, self.opts.planning)) + "\n";
+            self.write_line(answer);
+            return;
+        }
+        let tool = req.and_then(|r| r.get("tool_name")).and_then(Value::as_str).unwrap_or("");
+        // The board's own tools check every call themselves; ultracode's workflows would otherwise ask each time.
+        let allow = tool.starts_with("mcp__ckanban__") || (self.opts.ultracode && tool == "Workflow");
+        if allow || board_allows(tool, self.opts.planning) {
+            let answer = js::stringify(&control_answer(ev, self.opts.planning, true)) + "\n";
+            self.write_line(answer);
+            return;
+        }
+        self.asks.push(ev.clone());
+        self.report_asks();
+    }
+
+    fn answer_ask(&mut self, id: &str, decision: &str, message: Option<String>) -> Result<(), String> {
+        let Some(at) = self.asks.iter().position(|a| a.get("request_id").and_then(Value::as_str) == Some(id)) else {
+            return Err("this permission ask was already answered or is gone".into());
+        };
+        let ask = self.asks.remove(at);
+        let req = &ask["request"];
+        let input = req.get("input").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
+        let response = match decision {
+            "deny" => json!({ "behavior": "deny", "message": message.unwrap_or_else(|| "The user said no.".into()) }),
+            "always" => json!({ "behavior": "allow", "updatedInput": input, "updatedPermissions": req.get("permission_suggestions").cloned().unwrap_or_else(|| json!([])) }),
+            _ => json!({ "behavior": "allow", "updatedInput": input }),
+        };
+        // Approving the plan ends plan mode: Claude Code goes back to default.
+        if decision != "deny" && req.get("tool_name").and_then(Value::as_str) == Some("ExitPlanMode") {
+            self.mode = "default".into();
+        }
+        let line = js::stringify(&json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response": response } })) + "\n";
+        let sent = self.write_line(line);
+        self.report_asks();
+        if sent { Ok(()) } else { Err("the run is finishing".into()) }
+    }
+
+    fn drop_asks(&mut self, id: Option<&str>) {
+        let before = self.asks.len();
+        self.asks.retain(|a| id.is_some_and(|id| a.get("request_id").and_then(Value::as_str) != Some(id)));
+        if self.asks.len() != before {
+            self.report_asks();
         }
     }
 
@@ -616,20 +739,28 @@ impl Run {
         self.output_seen();
         let Some(ev) = js::parse(line) else { return };
         let ty = ev.get("type").and_then(Value::as_str).unwrap_or("").to_string();
-        // Permission asks and other requests to the host: answer them, they aren't part of the conversation.
+        // Permission asks and other requests to the host: they aren't part of the conversation.
         if ty == "control_request" {
-            let answer = js::stringify(&control_response(&ev, self.opts.planning)) + "\n";
-            self.write_line(answer);
+            self.ask(&ev);
+            return;
+        }
+        // Claude Code no longer needs an answer to an ask (its turn was interrupted).
+        if ty == "control_cancel_request" {
+            self.drop_asks(Some(ev.get("request_id").and_then(Value::as_str).unwrap_or("")));
             return;
         }
         // Claude Code's answer to a request the board sent.
         if ty == "control_response" {
             let r = ev.get("response");
             if let Some(id) = r.and_then(|r| r.get("request_id")).and_then(Value::as_str)
-                && let Some((reply, _)) = self.pending.remove(id)
+                && let Some((reply, _, mode)) = self.pending.remove(id)
             {
                 let r = r.expect("checked");
-                let _ = reply.send(if r.get("subtype").and_then(Value::as_str) == Some("success") {
+                let ok = r.get("subtype").and_then(Value::as_str) == Some("success");
+                if let Some(m) = mode.filter(|_| ok) {
+                    self.mode = m;
+                }
+                let _ = reply.send(if ok {
                     Ok(())
                 } else {
                     Err(r.get("error").and_then(Value::as_str).unwrap_or("Claude Code refused").to_string())
@@ -647,6 +778,11 @@ impl Run {
         self.track_tasks(&ev);
         if ty == "result" {
             self.idle = true;
+            if std::mem::take(&mut self.interrupting) {
+                self.unread = 0;
+            }
+            // The turn is over: nothing can take an answer to an ask any more.
+            self.drop_asks(None);
         } else if ty == "assistant" || ty == "stream_event" || (ty == "system" && ev.get("subtype").and_then(Value::as_str) == Some("init")) {
             self.idle = false;
             self.grace = None;
@@ -667,15 +803,15 @@ impl Run {
     }
 
     fn next_deadline(&self) -> Option<Instant> {
-        [self.stall_at, self.grace, self.idle_timer, self.kill_at].into_iter().flatten().chain(self.pending.values().map(|(_, at)| *at)).min()
+        [self.stall_at, self.grace, self.idle_timer, self.kill_at].into_iter().flatten().chain(self.pending.values().map(|(_, at, _)| *at)).min()
     }
 
     fn fire_timers(&mut self) {
         let now = Instant::now();
         if self.stall_at.is_some_and(|t| t <= now) {
             self.stall_at = None;
-            // Declared background tasks and an open idle window are silent on purpose: keep watching.
-            if !self.tasks.is_empty() || self.idle_timer.is_some() {
+            // Declared background tasks, an open idle window and asks waiting on the user are silent on purpose.
+            if !self.tasks.is_empty() || self.idle_timer.is_some() || !self.asks.is_empty() {
                 self.arm_stall();
             } else {
                 self.stalled = true;
@@ -704,9 +840,9 @@ impl Run {
                 kill_group(self.ctl.pid.load(Ordering::SeqCst), libc::SIGKILL);
             }
         }
-        let due: Vec<String> = self.pending.iter().filter(|(_, (_, at))| *at <= now).map(|(id, _)| id.clone()).collect();
+        let due: Vec<String> = self.pending.iter().filter(|(_, (_, at, _))| *at <= now).map(|(id, _)| id.clone()).collect();
         for id in due {
-            if let Some((reply, _)) = self.pending.remove(&id) {
+            if let Some((reply, _, _)) = self.pending.remove(&id) {
                 let _ = reply.send(Err("Claude Code didn't answer".into()));
             }
         }
@@ -761,6 +897,7 @@ async fn run(mut opts: RunOptions, ctl: Arc<Ctl>) -> RunOutput {
     }
     let input = opts.input.take();
     let keep_ms = opts.idle_ms;
+    let mode = opts.permission_mode.clone();
     let mut r = Run {
         ctl: ctl.clone(),
         opts,
@@ -777,6 +914,9 @@ async fn run(mut opts: RunOptions, ctl: Arc<Ctl>) -> RunOutput {
         stall_at: None,
         pending: HashMap::new(),
         requests: 0,
+        mode,
+        asks: Vec::new(),
+        interrupting: false,
         kill_at: None,
         exited: false,
     };
@@ -833,9 +973,10 @@ async fn run(mut opts: RunOptions, ctl: Arc<Ctl>) -> RunOutput {
         t.finish().await;
     }
     r.stall_at = None;
-    for (_, (reply, _)) in r.pending.drain() {
+    for (_, (reply, _, _)) in r.pending.drain() {
         let _ = reply.send(Err("the run ended".into()));
     }
+    r.drop_asks(None);
     if r.stalled {
         r.stalled = false;
         if let Some(f) = r.opts.on_stall.as_mut() {
@@ -865,6 +1006,10 @@ mod tests {
         assert_eq!(ask("mcp__ckanban__move_ticket", false), "deny");
         assert_eq!(ask("mcp__ckanban__cancel_job", false), "allow");
         assert_eq!(ask("Bash", true), "deny");
+        // A ticket run: its mode, thinking summaries, and bypass can be switched to later.
+        let t = build_args(&BuildArgs { session_id: "u1".into(), permission_mode: Some("plan".into()), ..Default::default() });
+        assert_eq!(&t[8..10], ["--permission-mode", "plan"]);
+        assert_eq!(&t[t.len() - 3..], ["--thinking-display", "summarized", "--allow-dangerously-skip-permissions"]);
         let env = inherited_env([("PATH".to_string(), "/bin".to_string()), ("CKANBAN_TICKET".to_string(), "p/t".to_string())]);
         assert_eq!(env, vec![("PATH".to_string(), "/bin".to_string())]);
     }

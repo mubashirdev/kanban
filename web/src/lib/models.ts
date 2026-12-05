@@ -11,20 +11,8 @@ export interface ModelPick {
   effort: string;
 }
 
-/** Board setting "Task models": only the kinds the user changed (see taskModel). */
+/** Board setting "Task models": only the kinds the user picked a model for (see taskModel). */
 export type TaskModels = Partial<Record<TicketKind, ModelPick>>;
-
-/** Model and effort a tool ticket gets from its kind when the board's table and create_ticket leave them out. */
-export const KIND_DEFAULTS: Record<TicketKind, ModelPick> = {
-  explore: { model: "sonnet", effort: "medium" },
-  build: { model: "opus", effort: "medium" },
-  fix: { model: "opus", effort: "medium" },
-  test: { model: "opus", effort: "medium" },
-  review: { model: "fable", effort: "high" },
-  with_you: { model: "sonnet", effort: "medium" },
-  group: { model: "sonnet", effort: "low" },
-  round: { model: "sonnet", effort: "low" },
-};
 
 /** The rows of the Task models table; a row sets every kind it lists. */
 export const TASK_ROWS: { label: string; what: string; kinds: TicketKind[] }[] = [
@@ -39,21 +27,10 @@ export const TASK_ROWS: { label: string; what: string; kinds: TicketKind[] }[] =
 const validPick = (p: unknown): p is ModelPick =>
   !!p && typeof (p as ModelPick).model === "string" && !!(p as ModelPick).model && typeof (p as ModelPick).effort === "string" && !!(p as ModelPick).effort;
 
-/** The model and effort a kind of tool ticket gets on a board: its Task models override, else the default. */
-export function taskModel(kind: TicketKind, overrides?: TaskModels | null): ModelPick {
+/** The board's Task models pick for a kind of task, or null: the task then runs on its main ticket's model and effort. */
+export function taskModel(kind: TicketKind, overrides?: TaskModels | null): ModelPick | null {
   const o = overrides?.[kind];
-  return validPick(o) ? { model: o.model, effort: o.effort } : KIND_DEFAULTS[kind];
-}
-
-/** The kinds' models in a line for prompts: "explore, with_you: sonnet at medium; build, fix, test: opus at medium; …". */
-export function taskModelsText(overrides?: TaskModels | null): string {
-  const groups = new Map<string, TicketKind[]>();
-  for (const kind of Object.keys(KIND_DEFAULTS) as TicketKind[]) {
-    const p = taskModel(kind, overrides);
-    const key = `${p.model} at ${p.effort}`;
-    groups.set(key, [...(groups.get(key) ?? []), kind]);
-  }
-  return [...groups].map(([pick, kinds]) => `${kinds.join(", ")}: ${pick}`).join("; ");
+  return validPick(o) ? { model: o.model, effort: o.effort } : null;
 }
 
 /** Version each alias means in Claude Code 2.1.322, for labels until a run reports the real one. */

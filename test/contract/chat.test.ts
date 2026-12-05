@@ -210,7 +210,7 @@ describe("proposals", () => {
     expect(made.data.id).not.toBe(t.id);
     expect(existsSync(join(ticketDir(made.data.id), "ticket.md"))).toBe(true);
     expect((await d.api("POST", tp(t.id, "/follow-up-work"), { body: "no title" })).status).toBe(400);
-    expect((await newTicket("Asked not to be main", { main: false })).main).toBe(true);
+    expect((await newTicket("Asked not to be main", { main: false })).main).toBeFalsy();
     const onMain = await d.api("POST", tp(feature.id, "/follow-up-work"), { title: "Next bit", body: "More." });
     expect(onMain.status).toBe(400);
     expect(onMain.data.error).toBe("A main ticket's card updates its own plan: it adds new work as steps itself.");

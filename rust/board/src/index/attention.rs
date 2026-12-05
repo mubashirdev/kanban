@@ -270,6 +270,12 @@ fn own_attention(t: &Tk, s: Option<&Value>, running: bool, o: &Opts) -> Option<A
         let st = t.get("stalled");
         return Some(Attention::new("stalled", format!("Stalled · no output for {} min", num_text(get(st, "minutes"))), or_empty(get(st, "at"))));
     }
+    if running && let Some(Value::Array(asks)) = t.get("permissionAsks")
+        && let Some(ask) = asks.first()
+    {
+        let label = if get_str(Some(ask), "tool") == Some("ExitPlanMode") { "Approve the plan".to_string() } else { format!("Allow {}?", get_str(Some(ask), "tool").unwrap_or("a tool")) };
+        return Some(Attention::new("questions", label, since));
+    }
     let closed_ask = get_str(t.get("plan"), "reason") == Some(STUCK_ON_QUESTIONS) && ask_closed(t);
     if t.plan_state() == Some("stuck") && (!o.plan_complete.unwrap_or(false) || t.main) && !closed_ask {
         return Some(Attention::new("blocked", "Plan stuck", or_empty(t.get("updatedAt"))));
@@ -343,7 +349,9 @@ fn own_attention(t: &Tk, s: Option<&Value>, running: bool, o: &Opts) -> Option<A
         return Some(Attention::new("proposal", "Review a suggestion for the helper", since));
     }
     if t.status == "review" {
-        return Some(Attention::new("review", "Ready for review", since));
+        // A run the user stopped didn't finish its work: say so rather than "ready".
+        let label = if t.outcome_is("stopped") { "Stopped" } else { "Ready for review" };
+        return Some(Attention::new("review", label, since));
     }
     let last = get(s, "lastMessage");
     if t.status == "planning" && get_str(last, "role") == Some("assistant") && !truthy(get(last, "peerReply")) && !t.is("interrupted") {
@@ -469,6 +477,7 @@ mod tests {
         let l = board(vec![]);
         let at = |t: Value, s: Option<Value>| ticket_attention(&l, &tk(t), s.as_ref(), false, None, &none, &HashSet::new).map(|a| a.label);
         assert_eq!(at(json!({"id": "a", "status": "review", "updatedAt": "u"}), None).as_deref(), Some("Ready for review"));
+        assert_eq!(at(json!({"id": "a", "status": "review", "outcome": "stopped", "updatedAt": "u"}), None).as_deref(), Some("Stopped"));
         assert_eq!(at(json!({"id": "a", "status": "review", "outcome": "failed"}), None).as_deref(), Some("Run failed"));
         assert_eq!(at(json!({"id": "a", "status": "review", "outcome": "blocked", "capHit": {"capUsd": 5}}), None).as_deref(), Some("Stopped at $5.00 cap"));
         assert_eq!(at(json!({"id": "a", "status": "review"}), Some(json!({"openQuestions": 2}))).as_deref(), Some("Answer 2 questions"));

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type SessionEntry, type Ticket } from "../../lib/api";
 import { liveLine, runMood } from "../avatar/avatarMood";
 import { useClaudeName } from "../avatar/AvatarFace";
@@ -49,7 +49,7 @@ export function WaitingCard({ tasks }: { tasks: NonNullable<Ticket["waitingOn"]>
 /** A message the user sent: a slash command shows as a chip with what runs it, anything else as markdown. */
 export function UserText({ text, commands, command }: { text: string; commands: SlashCommand[] | null; command?: string }) {
   const c = command ? commands?.find((x) => x.name === command) ?? null : messageCommand(text, commands);
-  if (!command && !c) return <Markdown text={text} />;
+  if (!command && !c) return <Markdown text={text} noHtml />;
   const name = command ?? c!.name;
   const args = text.trim().slice(name.length + 1).trim();
   return (
@@ -110,6 +110,15 @@ export function group(entries: SessionEntry[], splitAt?: string): Block[] {
     if (e.questions) form = e.questions;
     else if (form && e.role === "assistant" && e.kind === "text" && !e.commandOutput && !CARDS.some((k) => e[k]) && repeatsForm(replyText(e.text), form)) return;
     const prev = out.at(-1);
+    // Thinking folds into the steps around it, so a run of work is one "Did N steps" line (a tools block always holds a tool).
+    if (e.kind === "thinking" && prev?.kind === "tools" && before(prev.items[0], splitAt) === before(e, splitAt)) {
+      prev.items.push(e);
+      return;
+    }
+    if (e.kind === "tool" && prev?.kind === "entry" && prev.e.kind === "thinking" && before(prev.e, splitAt) === before(e, splitAt)) {
+      out[out.length - 1] = { kind: "tools", items: [prev.e, e] };
+      return;
+    }
     if (e.kind === "tool" || e.kind === "agent" || e.kind === "workflow") {
       const kind = e.kind === "tool" ? "tools" : e.kind === "agent" ? "agents" : "workflows";
       if (prev?.kind === kind && before(prev.items[0], splitAt) === before(e, splitAt)) prev.items.push(e);
@@ -117,6 +126,17 @@ export function group(entries: SessionEntry[], splitAt?: string): Block[] {
     } else out.push({ kind: "entry", e, index });
   });
   return out;
+}
+
+/** A steps block split for display: each thought alone, consecutive tool calls together. */
+export function runsOfSteps(items: SessionEntry[]): SessionEntry[][] {
+  const runs: SessionEntry[][] = [];
+  for (const t of items) {
+    const last = runs.at(-1);
+    if (t.kind === "tool" && last?.[0].kind === "tool") last.push(t);
+    else runs.push([t]);
+  }
+  return runs;
 }
 
 export const HANDOFF_RETRY_MS = 500;
@@ -222,13 +242,17 @@ export function StepsWorking({ ticket, tickets, onOpenTicket }: { ticket: Ticket
       <ClaudeFace mood={one ? runMood(one.lastActivity) : "working"} size={24} />
       <span className="steps-live-text">
         {line.lead}{" "}
-        {line.shown.map((t, i) => (
-          <Fragment key={t.id}>
-            {i > 0 && ", "}
-            <button type="button" className="link-btn" onClick={() => onOpenTicket(t.id)}>{t.title}</button>
-          </Fragment>
-        ))}
-        {line.more > 0 && ` and ${line.more} more`}
+        {line.shown.length === 1 ? (
+          <button type="button" className="link-btn" onClick={() => onOpenTicket(line.shown[0].id)}>{line.shown[0].title}</button>
+        ) : (
+          // Several tasks: one per line, so a name never wraps onto another's line.
+          <ul className="steps-live-list">
+            {line.shown.map((t) => (
+              <li key={t.id}><button type="button" className="link-btn" onClick={() => onOpenTicket(t.id)}>{t.title}</button></li>
+            ))}
+            {line.more > 0 && <li>and {line.more} more</li>}
+          </ul>
+        )}
         {one?.lastActivity && <span className="steps-live-activity"> · {liveLine(one.lastActivity, claude)}</span>}
       </span>
       {one?.runStartedAt && <span className="working-time">· {elapsed(one.runStartedAt)}</span>}

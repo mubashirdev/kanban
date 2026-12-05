@@ -20,6 +20,8 @@ export function attentionGoal(att: { kind: string; label: string } | null | unde
   if (!att) return null;
   switch (att.kind) {
     case "questions":
+      // A tool waiting for the user's OK (it only exists while the run is on): its Allow / Deny card.
+      if (att.label === "Approve the plan" || att.label.startsWith("Allow ")) return { button: att.label === "Approve the plan" ? "Review the plan" : "Review the request", tab: "chat", targets: [".ask-card"] };
       // "Answer Claude": Claude asked in words, with no form left to answer (also when the user typed instead of
       // answering one): the message box, unless a form is open after all.
       if (att.label === "Answer Claude") return { button: "Reply to Claude", tab: "chat", targets: [".qcard:not(.answered)", ".composer"] };

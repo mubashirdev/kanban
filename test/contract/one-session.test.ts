@@ -164,3 +164,12 @@ describe("a small job runs as one session", () => {
     expect(notes(other.id)).not.toContain(NOTE);
   }, 120_000);
 });
+
+test("a new ticket is one session by default; main: true asks for a main ticket", async () => {
+  // Straight to the server: the test helper still sends main: true for the older tests.
+  const post = async (body: unknown): Promise<any> => (await fetch(d.url + T, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+  const plain = await post({ title: "Plain by default" });
+  expect(plain.main).toBeFalsy();
+  const main = await post({ title: "Split into tasks", main: true });
+  expect(main.main).toBe(true);
+});

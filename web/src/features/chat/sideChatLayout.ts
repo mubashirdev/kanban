@@ -3,7 +3,7 @@
  * Left to right: the board, the ticket panel (when open), the column. As the window narrows the board gives way first
  * (down to BOARD_KEEP beside a ticket, then it hides behind the ticket); the column narrows to COLUMN_MIN before the
  * ticket goes under TICKET_MIN; nothing ever scrolls the page sideways. Pure, so the numbers are tested
- * (test/sideChatLayout.test.ts). Phones (720px and under) have no column (PhonePanels).
+ * (sideChatLayout.test.ts). Phones (720px and under) have no column (PhonePanels).
  */
 
 export const COLUMN_DEFAULT = 440;
@@ -16,6 +16,8 @@ export const BOARD_MIN = 400;
 export const TICKET_MIN = 640;
 /** Beside a ticket the board shows only while it keeps at least about one column; narrower, it hides. */
 export const BOARD_KEEP = 320;
+/** The default ticket keeps the board beside it only when it still gets this much: the details (340) and a 600px chat. */
+export const TICKET_ROOMY = 960;
 
 /**
  * The column's width for a wanted width: within COLUMN_MIN…COLUMN_MAX, leaving the board BOARD_MIN, or with a ticket
@@ -31,16 +33,18 @@ export function clampChatWidth(w: number, windowWidth: number, ticketOpen = fals
 /**
  * The ticket panel beside the column: `room` is the window minus the column, `want` the ticket's width (the user's,
  * when `custom`; else the default, which first gives up space so the board keeps BOARD_KEEP). The board shrinks first;
- * once it would be narrower than BOARD_KEEP it hides and the ticket fills the room.
+ * once it would be narrower than BOARD_KEEP, or the default ticket narrower than TICKET_ROOMY, it hides and the ticket
+ * fills the room.
  */
 export function ticketBeside(room: number, want: number, custom: boolean): { width: number; boardHidden: boolean } {
   const full = { width: Math.max(0, Math.round(room)), boardHidden: true };
-  if (room < TICKET_MIN + BOARD_KEEP) return full;
-  let w = Math.max(TICKET_MIN, Math.min(Number.isFinite(want) ? want : TICKET_MIN, room));
+  const least = custom ? TICKET_MIN : TICKET_ROOMY;
+  if (room < least + BOARD_KEEP) return full;
+  let w = Math.max(least, Math.min(Number.isFinite(want) ? want : least, room));
   if (!custom) w = Math.min(w, room - BOARD_KEEP);
   if (room - w < BOARD_KEEP) return full;
   return { width: Math.round(w), boardHidden: false };
 }
 
 /** The widest window at which a ticket beside a column of this width hides the board (the board shows from one px wider). */
-export const boardHidesBelow = (column: number) => column + TICKET_MIN + BOARD_KEEP;
+export const boardHidesBelow = (column: number) => column + TICKET_ROOMY + BOARD_KEEP;

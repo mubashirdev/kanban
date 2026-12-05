@@ -732,9 +732,9 @@ its tool ticket). A command job whose ticket was deleted and that fails sends th
 reason, cancelJobs? }`: `cancelJobs` (true or job ids) only when Claude proposed cancelling them too; the card looks
 up the waiting jobs itself and only the user's click cancels anything.
 
-**POST body.** `title` (required), `body`, `status` (one of `STATUSES`, default `backlog`), `mode` (`auto` or
+**POST body.** `title` (required, at most 500 characters), `body` (at most 200,000 bytes), `status` (one of `STATUSES`, default `backlog`), `mode` (`auto` or
 `interview`, default interview), `parentId`, `planKey`, `dependsOn: string[]`, `needs: string[]`, `tags: string[]`,
-`partOf`, `important`, `kind` (`TICKET_KINDS`), `model`, `effort`, `main: boolean` (the user's own new ticket, with no run header, `parentId`, `partOf` or `sessionId`, is a main ticket even with `main: false`), `gather: {id, group}[]` (only with
+`partOf`, `important`, `kind` (`TICKET_KINDS`), `model`, `effort`, `main: boolean` (a new ticket is a plain one, one Claude session that does the work itself, unless `main: true` asks for a main ticket that splits the work into task tickets), `gather: {id, group}[]` (only with
 `main: true`), `newGroup`, `sessionId` (link an existing Claude session). Rules: `main: true` from a run
 needs a run answering the user's typed message (else 403) and refuses `parentId` and `sessionId` (400). A main
 ticket's (or tool group's) run adds tool tickets to its own family (400 unknown dependency). `parentId` from anyone
@@ -743,8 +743,9 @@ else is 400: planned tickets are retired. From a run, an unsuitable
 
 **PATCH body.** Any of: `status`, `title`, `body`, `expectedBody`, `mode`, `order`, `notice: null`, `dependsOn`,
 `needs`, `tags`, `suggestedTags`, `parentId: null` (only clearing), `partOf` (id or null), `parentSuggestion: null`,
-`showOnBoard`, `important`, `pinned`, `runCapUsd` (user only), `model`, `effort`, `ultracode` (user only), `chrome`,
+`showOnBoard`, `important`, `pinned`, `runCapUsd` (user only), `model`, `effort`, `ultracode` (user only), `permissionMode` (user only; null or one of `default`, `acceptEdits`, `plan`, `auto`, `bypassPermissions`, else 400), `chrome`,
 `browsers` (user only), `confirmParallel`, `freshChat` (true or false, else 400), `oneSession` (only `true`, else 400).
+A blank `title` is 400 `title is required`; a title or body over the POST limits is 400.
 Notes:
 - A move from `planning` or `backlog` to `ready` (any path: this PATCH, a drag, `move_ticket`, the CLI, a chat's own
   move) starts the work in a fresh chat when the planning chat is over 50k tokens (`coldTokens`, else `tokens`, of the
@@ -777,6 +778,9 @@ Notes:
   a work run after the plain first-run prompt (even in an existing session), an act chat reply with the plain rules
   for where it works and how it lands; the mark is cleared when that run starts (set again if the session never
   started).
+- While the ticket runs, a changed `permissionMode` is sent to the live chat (`set_permission_mode`) and a string `model`
+  as `set_model`; if the chat refuses, a "Couldn't change the … of the running chat (…)" note is written. A tool ticket
+  with no `permissionMode` uses its main ticket's; none at all means `bypassPermissions`.
 - A run moving another ticket to `done` gets 409 while it runs or has unsaved changes.
 - Moving to `ready`/`in_progress` while a user huddle is live: 409 with `confirm: "huddle-open"` (UI source only).
 
@@ -786,11 +790,13 @@ Prefix `/api/profiles/:slug/tickets/:id`.
 
 | Method | Path | Request | Success | Errors |
 |---|---|---|---|---|
-| POST | `/chat` | `{text, fresh?, keep?}` | 202 `TicketView` (while a run works, the message is in `queued` and steers it; `/model` and `/effort` only set the ticket and its `notice`) | 400 no text, 403 run rights, 409 loop or conflict, 500 other refusals (see Quirks) |
+| POST | `/chat` | `{text, fresh?, keep?, sendId?}` | 202 `TicketView` (a `sendId` the board saw for this ticket lately is not taken again: a retry after a lost answer; while a run works, the message is in `queued` and steers it; `/model`, `/effort`, `/mode <permission mode>` and `/plan` set the ticket and its `notice`, and `/model`, `/mode` and `/plan` also switch the running chat; `/interrupt` ends the current turn (500 when not running); `/terminal` is refused here, the chat box opens the Terminal panel itself) | 400 no text, 403 run rights, 409 loop or conflict or the chat's session is open in the board's Terminal while the ticket isn't running, 500 other refusals (see Quirks) |
 | POST | `/queued/:msgId` | body ignored | 202 `TicketView` (sends a queued message now) | 404, 409 |
 | PATCH | `/queued/:msgId` | `{text}` | 200 `TicketView` | 400, 404, 409 |
 | DELETE | `/queued/:msgId` | | 200 `TicketView` | 404, 409 |
 | POST | `/stop` | body ignored | 200 `{stopped}`; the user's Stop on a main ticket gives `{stopped, tools}` | 403 run rights |
+| POST | `/interrupt` | body ignored; user only | 200 `TicketView`; the running chat stops its turn and the run ends `stopped` with an "Interrupted: …" note, keeping the session | 403, 409 not running |
+| POST | `/permission` | `{askId, decision: "allow"\|"always"\|"deny", message?, mode?}`; user only | 200 `TicketView`; answers a held ask in `permissionAsks` (`always` also saves Claude Code's suggested rule; an allowed `ExitPlanMode` switches the chat to `mode`, default `default`, and saves it as `permissionMode`) | 403, 400, 409 not running or already answered |
 | GET | `/context` | | 200 cached context usage | |
 | POST | `/context` | user only | 200 fresh context usage | 403, 409 |
 | GET | `/activity` | query `before` (byte offset) | 200 `{entries: ActivityEntry[], before}` | 400 bad offset |
@@ -962,7 +968,7 @@ Prefix `/api/profiles/:slug/tickets/:id`.
   while their POSTs do.
 - `GET .../tickets/:id/rewind` and `GET .../rewind-undo` refuse `x-ckanban-run` (403) even though they only read.
 - `POST .../tickets/:id/chat` answers 500 (with the reason in `error`) for refusals the board raises as plain errors: a
-  refused command (`/clear`, `/resume`, `/exit`, `/quit`), a bad `/model` or `/effort` value, a corrupt ticket file.
+  refused command (`/clear`, `/resume`, `/exit`, `/quit`), a bad `/model`, `/effort` or `/mode` value, a corrupt ticket file.
 - A conversation entry's `uuid` is its transcript line's `uuid`, or its position in the conversation (`"0"`, `"1"`...)
   when the line has none; rewind and fork need real uuids.
 - `POST .../tickets/:id/queued/:msgId` with an unknown message answers 404 from any other error too (all non-conflict

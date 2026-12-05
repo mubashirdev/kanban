@@ -10,7 +10,7 @@ import { costText } from "../usage/usage";
  * "⋯" menu in the ticket panel header: the session (resume command, branch, ID, linked session),
  * then Report a bug and Delete. ↑↓ move, Esc closes only the menu.
  */
-export function TicketMenu({ runSettings, ticket, working, live, linkedLabel, boardCap, onCap, onBranch, onMoveToBoard, onPickSession, onUnlink, onCheckPr, onReportBug, onDelete, onHuddle, onContext, onPin }: {
+export function TicketMenu({ runSettings, ticket, working, live, linkedLabel, boardCap, onCap, onBranch, onMoveToBoard, onPickSession, onUnlink, onCheckPr, onReportBug, onDelete, onHuddle, onContext, onPin, onOpenTerminal }: {
   /** "Model and effort" with the current choice under it; picking it opens the dropdowns. */
   runSettings?: { value: string; onOpen: () => void };
   /** Open the chat's Context panel (how much Claude is holding in mind). */
@@ -38,6 +38,8 @@ export function TicketMenu({ runSettings, ticket, working, live, linkedLabel, bo
   onDelete: () => void;
   /** 📌 Pin to top / Unpin (missing on a Done ticket that isn't pinned). */
   onPin?: () => void;
+  /** Resume this chat in the board's Terminal panel (Claude Code's own screens: /permissions, /mcp, /hooks). */
+  onOpenTerminal?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -117,6 +119,15 @@ export function TicketMenu({ runSettings, ticket, working, live, linkedLabel, bo
                   <span className="term-copy">{working ? "Wait until Claude is done" : copied === "resume" ? "Copied ✓" : "Click to copy"}</span>
                 </span>
                 <span className="term-line">{ticket.resumeCommand}</span>
+              </button>
+            )}
+            {onOpenTerminal && (
+              <button role="menuitem" className="menu-item" disabled={working}
+                title={working ? "Wait until Claude is done: the chat can't run in two places" : "Resume this chat with Claude Code in the board's Terminal. Exit there (/exit) before sending here again."}
+                onClick={pick(onOpenTerminal)}>
+                <span className="menu-icon" aria-hidden><TerminalIcon size={14} /></span>
+                <span className="menu-label">Open in Terminal</span>
+                <span className="menu-hint">{working ? "Wait until Claude is done" : "Claude Code's own screens"}</span>
               </button>
             )}
             {ticket.branch && (

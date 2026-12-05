@@ -52,6 +52,7 @@ import { useChatFollow } from "../../hooks/useChatFollow";
 import { StallActions, stallWait } from "../../components/StallActions";
 import { useSnippetPicker } from "../board/SnippetPicker";
 import { useSlashCommands, useSlashPicker } from "../../components/SlashPicker";
+import { currentArgs } from "./slashText";
 import { filesByReply, STATUS_FILES } from "../files/fileCards";
 
 import { expired, handoff as handoffOf, liveView, repeats, saved, withHandoff, type Handoff } from "../../lib/liveReply";
@@ -68,7 +69,8 @@ import { reducedMotion } from "../../lib/motion";
 import { keepSame, MemoBlock } from "./chatMemo";
 import { recentOutputs } from "../files/outputsOnce";
 import { useStop } from "./useStop";
-import { WaitingCard, UserText, WakeNote, type Block, speaker, OLD_LINE_MIN_TOKENS, before, CARDS, group, HANDOFF_RETRY_MS, SENDING_RECHECK_MS, UNREADABLE, RESEND, RETRY, REFINE, ChatFiles, delivered, OPEN_REUSE_MS, SIDE_WAIT_MS, StepsWorking } from "./ChatParts";
+import { PermissionCards, ThinkingBlock, TodoCard } from "./PermissionCards";
+import { WaitingCard, UserText, WakeNote, type Block, speaker, OLD_LINE_MIN_TOKENS, before, CARDS, group, runsOfSteps, HANDOFF_RETRY_MS, SENDING_RECHECK_MS, UNREADABLE, RESEND, RETRY, REFINE, ChatFiles, delivered, OPEN_REUSE_MS, SIDE_WAIT_MS, StepsWorking } from "./ChatParts";
 import { useChatForms } from "./useChatForms";
 import { useChatSend } from "./useChatSend";
 import { useQuickReply } from "./useQuickReply";
@@ -83,7 +85,7 @@ const HUDDLE_TAG = /<ckanban-context[^>]* huddle="/;
 /** How long the chat keeps an open form in view after coming back from its preview, while cards below it load. */
 const FORM_HOLD_MS = 1500;
 
-export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenOutput, onError, onPendingProposal, huddle = null, onOpenHuddle, onOpenTeam, help, onFilesChanged, contextRequest = 0, formRequest = 0, turnBar }: {
+export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenOutput, onError, onPendingProposal, huddle = null, onOpenHuddle, onOpenTeam, help, onFilesChanged, contextRequest = 0, formRequest = 0, turnBar, onOpenTerminal }: {
   /** A Date.now() stamp: a new one opens the Context panel (the ticket ⋯ menu's Context item). */
   contextRequest?: number;
   /** A Date.now() stamp: a new one scrolls to the open questions form (back from a preview opened from it). */
@@ -115,6 +117,8 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
    * a form is open here its button scrolls to that form (render gets showOpenForm) and the waiting chip stays hidden.
    */
   turnBar?: { forForm: boolean; render: (openForm: (() => void) | null) => ReactNode } | null;
+  /** /terminal: resume this chat in the board's Terminal panel. */
+  onOpenTerminal?: () => void;
 }) {
   const claude = useClaudeName();
   const [page, setPage] = useState<{ entries: SessionEntry[]; start: number } | null>(null);
@@ -140,7 +144,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
   const snippets = useSnippetPicker({ slug, ref: composer, setValue: setDraft });
   const commands = useSlashCommands(slug, ticket.id);
   const simpler = useSimpler(slug, ticket.id);
-  const slash = useSlashPicker({ commands, ref: composer, setValue: setDraft });
+  const slash = useSlashPicker({ commands, ref: composer, setValue: setDraft, onRun: (t) => runCommand(t), current: currentArgs(ticket) });
   // The phone "+" sheet's Snippet and Skill type `@` / `/` at the caret and open their picker.
   const typeTrigger = useTypeTrigger(composer, setDraft, () => {
     snippets.handlers.onSelect();
@@ -322,6 +326,8 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
   });
 
   const entries = page?.entries ?? [];
+  // Only the newest to-do list shows as a checklist; earlier ones stay a step line.
+  const lastTodo = entries.findLast((e) => !!e.todos);
   entriesRef.current = entries;
   // Messages that came from Telegram, and replies sent back there: a small mark on each.
   const tgMarks = useMemo(() => telegramMarks(entries, ticket.telegramIn, ticket.telegramOut), [entries, ticket.telegramIn, ticket.telegramOut]);
@@ -433,14 +439,15 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
     const el = scroller.current;
     if (!el) return;
     stickToBottom.current = true;
-    el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+    // An instant jump: a smooth scroll aims at the bottom as it was on the click, and a streaming reply grows past it.
+    el.scrollTop = el.scrollHeight;
     setJump(null);
   };
 
   const {
     asking, old, send, sendFresh: sendFreshNow, submit: submitNow,
   } = useChatSend({
-    commands, draft, images, onError, running, setDraft, setPending, setUndo, setUndone, slug, stickToBottom,
+    commands, draft, images, onError, onOpenTerminal, running, setDraft, setPending, setUndo, setUndone, slug, stickToBottom,
     stopping, ticket,
   });
   // A tapped quick reply waits a few seconds for Undo; anything the user sends meanwhile goes after it.
@@ -448,6 +455,12 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
   const submit = () => {
     quick.flush();
     submitNow();
+  };
+  /** A command the `/` picker runs (Enter): it sits in the box, so an old-chat ask can still hold it. */
+  const runCommand = (text: string) => {
+    quick.flush();
+    setDraft(text);
+    submitNow(text);
   };
   const sendFresh = () => {
     quick.flush();
@@ -558,16 +571,25 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
             );
           }
           if (b.kind === "tools") {
+            const todo = b.items.find((t) => t.uuid === lastTodo?.uuid);
+            const steps = b.items.filter((t) => t.kind === "tool");
             return (
               <Turn key={b.items[0].uuid} start={l.start} at={b.items[0].at} className={inherited}>
-                <StepsLine items={b.items} running={!old && newest && stepsLive} activity={activity}>
-                  <ToolRows slug={slug} ticketId={ticket.id} live={running && !old}
-                    items={b.items.map((t) => ({ key: t.uuid, label: t.text, toolUseId: t.toolUseId, error: t.error }))} />
+                <StepsLine items={steps} running={!old && newest && stepsLive} activity={activity}>
+                  {/* In order: each thought, then the steps up to the next thought. */}
+                  {runsOfSteps(b.items).map((run) => run[0].kind === "thinking"
+                    ? <ThinkingBlock key={run[0].uuid} text={run[0].text} />
+                    : <ToolRows key={run[0].uuid} slug={slug} ticketId={ticket.id} live={running && !old}
+                        items={run.map((t) => ({ key: t.uuid, label: t.text, toolUseId: t.toolUseId, error: t.error }))} />)}
                 </StepsLine>
+                {todo?.todos && <TodoCard todos={todo.todos} />}
               </Turn>
             );
           }
           const e = b.e;
+          if (e.kind === "thinking") {
+            return <Turn key={e.uuid} start={l.start} at={e.at} className={inherited}><ThinkingBlock text={e.text} /></Turn>;
+          }
           if (e.kind === "board" && e.wake) return <WakeNote key={e.uuid} entry={e} old={old} />;
           if (e.kind === "board") {
             return <div key={e.uuid} className={`chat-note${old ? " inherited" : ""}`}>{e.text}{e.at && <span title={fullTime(e.at)}> · {timeAgo(e.at)}</span>}</div>;
@@ -886,7 +908,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
           </>
         )}
       </div>
-      <div className="me-meta">{q.state === "unsent" ? `not sent · ${claude} was stopped before reading it`
+      <div className="me-meta">{q.state === "unsent" ? `not sent · ${claude} hasn't read it`
         : running ? (q.slash ? `queued · runs after ${claude}'s current turn` : `sent · ${claude} reads it at its next step`)
         : ticket.slotWait ? "queued · starts when the other ticket is done with the folder" : "The board restarts soon; your message is sent right after (at most 2 minutes)."}</div>
       </div>
@@ -1024,7 +1046,8 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
         )}
         <ReplyAnnouncer live={!!live} />
         {running && !live && !!ticket.waitingOn?.length && <WaitingCard tasks={ticket.waitingOn} />}
-        {!running && ticket.outcome === "stopped" && blocks.length > 0 && speaker(blocks[blocks.length - 1]) === "claude" && !pending.length && (
+        {running && <PermissionCards slug={slug} ticket={ticket} onError={onError} />}
+        {!running && ticket.outcome === "stopped" && ticket.status !== "done" && blocks.length > 0 && speaker(blocks[blocks.length - 1]) === "claude" && !pending.length && (
           <div className="chat-note stopped">Stopped</div>
         )}
         {pending.filter((p) => p.steer && !queued.some((q) => q.text === p.text)).map((p, i) => {
@@ -1040,7 +1063,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
           tail = "peer";
           return (
           <HuddleDigest key={q.id} text={q.text.split("<ckanban-context")[0].trim()} pending onOpen={onOpenHuddle}
-            meta={<span className="muted small">{q.state === "queued" ? `queued · ${claude} reads this at its next step` : `not sent · ${claude} was stopped before reading it`}</span>}>
+            meta={<span className="muted small">{q.state === "queued" ? `queued · ${claude} reads this at its next step` : `not sent · ${claude} hasn't read it`}</span>}>
             {q.state === "unsent" && (
               <div className="queued-actions">
                 <button className="btn primary small" disabled={stopping}
@@ -1055,7 +1078,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
         {queued.filter((q) => (q.peer && !HUDDLE_TAG.test(q.text)) || (q.from && !inSession({ ...q, text: fromTicket(q.text)?.text ?? q.text }, entries))
           || (q.automation && !inSession({ ...q, text: fromAutomation(q.text)?.text ?? q.text }, entries))).map((q) => {
           const body = q.from ? fromTicket(q.text)?.text ?? q.text : q.automation ? fromAutomation(q.text)?.text ?? q.text : q.text.split("<ckanban-context")[0].trim();
-          const state = q.state === "queued" ? q.automation ? `queued · ${claude} reads this once its current reply ends` : `queued · ${claude} reads this at its next step` : `not sent · ${claude} was stopped before reading it`;
+          const state = q.state === "queued" ? q.automation ? `queued · ${claude} reads this once its current reply ends` : `queued · ${claude} reads this at its next step` : `not sent · ${claude} hasn't read it`;
           tail = "peer";
           return (
             <Turn key={q.id} start className="pending"
@@ -1189,23 +1212,25 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
           <span className="composer-meta">
             {phone ? null : old && old.tokens > OLD_LINE_MIN_TOKENS ? (
               <button className="muted small composer-hint composer-old" title={`${old.title} Click to see what fills Claude's memory.`}
-                onClick={() => setContextLocal(Date.now())}>{old.line}</button>
+                onClick={() => setContextLocal(Date.now())}>{old.phoneLine}</button>
             ) : (
               <span className="muted small composer-hint">
                 {refine && "Refine mode: Claude won't change files."}
-                <span className="composer-keys"> Enter to send · Shift+Enter for a new line · Esc to leave the box{queued.some((q) => fromUser(q) && editable(q)) && " · ↑ to edit your queued message"}</span>
               </span>
             )}
           </span>
           <span className="composer-actions">
+            {running && !stopping && (
+              <button className="btn ghost small" onClick={() => api.interrupt(slug, ticket.id).catch((e) => onError(e.message))}
+                title="End Claude's current step and keep the chat, like Esc in Claude Code">Interrupt</button>
+            )}
             <SendOrStop running={running} hasDraft={!!draft.trim()} stopping={stopping} onStop={stop}
-              send={phone
-                // Phones: a round arrow, greyed out while the box is empty.
-                ? <button className={`btn small send-round${draft.trim() ? " primary" : ""}`} disabled={!draft.trim() || stopping || images.uploading} onClick={submit}
-                    aria-label={images.uploading ? "Uploading…" : "Send"} title={images.uploading ? "Uploading…" : "Send"}>
-                    {images.uploading ? <span className="spinner" aria-hidden /> : <ArrowUpIcon size={20} />}
-                  </button>
-                : <button className={`btn small${draft.trim() ? " primary" : ""}`} disabled={!draft.trim() || stopping || images.uploading} onClick={submit}>{images.uploading ? "Uploading…" : "Send"}<KeyHint keys="↵" /></button>} />
+              send={
+                // A round arrow, greyed out while the box is empty.
+                <button className={`btn small send-round${draft.trim() ? " primary" : ""}`} disabled={!draft.trim() || stopping || images.uploading} onClick={submit}
+                  aria-label={images.uploading ? "Uploading…" : "Send"} title={images.uploading ? "Uploading…" : "Send (Enter)"}>
+                  {images.uploading ? <span className="spinner" aria-hidden /> : <ArrowUpIcon size={20} />}
+                </button>} />
           </span>
         </div>
       </div>

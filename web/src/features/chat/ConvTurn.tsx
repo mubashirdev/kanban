@@ -4,12 +4,10 @@ import { avatarColor, avatarLetter } from "../avatar/avatar";
 import { stepsSummary } from "./chatTurns";
 import { CheckIcon, CopyIcon } from "../../components/icons";
 import { AvatarFace, useAvatar, useClaudeName } from "../avatar/AvatarFace";
-import { openAvatarEditor } from "../avatar/AvatarEditor";
 import type { AvatarMood } from "../avatar/avatarLook";
 import { liveLine, runMood } from "../avatar/avatarMood";
 import { elapsed, fullTime, timeAgo } from "../../lib/time";
 import { toast } from "../../components/toast";
-import { stillOffscreen } from "./stillOffscreen";
 
 /**
  * The chat's message layout, shared by the ticket chat and quick chats (Claude panel, phone Ask tab): a turn is an
@@ -23,32 +21,12 @@ export function ClaudeFace({ mood = "idle", size, live }: { mood?: AvatarMood; s
   return <AvatarFace look={useAvatar("claude")} mood={mood} size={size} live={live} />;
 }
 
-/**
- * Claude's avatar at the start of its turn: its face, at rest (the working row below shows what it is doing). A tap
- * opens the avatar editor with Claude picked (name and face), the same one as the Team page.
- */
-export function ClaudeAvatar() {
-  const label = `Change ${possessive(useClaudeName())} avatar`;
-  // Its blink pauses while scrolled out of view (stillOffscreen.ts).
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => (ref.current ? stillOffscreen(ref.current) : undefined), []);
-  return (
-    <button ref={ref} type="button" className="turn-av claude turn-av-btn" aria-label={label} title={label}
-      onClick={(e) => { e.stopPropagation(); openAvatarEditor("claude"); }}>
-      <ClaudeFace size={36} />
-    </button>
-  );
-}
-
-/** "Claude's", "Max'": for the avatar button's label. */
-const possessive = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
-
 /** A letter avatar (another ticket, later a teammate): colour from `seed`, so it stays the same everywhere. */
 export function LetterAvatar({ seed, name }: { seed: string; name: string }) {
   return <span className="turn-av" style={{ background: avatarColor(seed) }} aria-hidden>{avatarLetter(name)}</span>;
 }
 
-export function Turn({ start, avatar = <ClaudeAvatar />, name: given, sub, at, className, children }: {
+export function Turn({ start, avatar, name: given, sub, at, className, children }: {
   /** First row of the turn: shows the avatar and the name line. */
   start: boolean;
   avatar?: ReactNode;
@@ -62,10 +40,12 @@ export function Turn({ start, avatar = <ClaudeAvatar />, name: given, sub, at, c
 }) {
   const claude = useClaudeName();
   const name = given ?? claude;
+  // Claude's own turns have no avatar or name line (like claude.ai): only other senders need one to tell them apart.
+  const header = start && given !== undefined;
   return (
-    <div className={`turn${start ? " start" : ""}${className ? ` ${className}` : ""}`}>
-      {start && avatar}
-      {start && (
+    <div className={`turn${start ? " start" : ""}${given === undefined ? " claude" : ""}${className ? ` ${className}` : ""}`}>
+      {header && avatar}
+      {header && (
         <div className="turn-name">
           <b>{name}</b>
           {sub && <span>{sub}</span>}
@@ -73,7 +53,7 @@ export function Turn({ start, avatar = <ClaudeAvatar />, name: given, sub, at, c
         </div>
       )}
       <div className="turn-body">
-        {!start && typeof name === "string" && <span className="sr-only">{name}:</span>}
+        {!header && typeof name === "string" && <span className="sr-only">{name}:</span>}
         {children}
       </div>
     </div>

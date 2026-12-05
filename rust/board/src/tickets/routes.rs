@@ -65,6 +65,24 @@ fn err((status, msg): Refusal) -> Reply {
     Reply::Json(status, json!({ "error": msg }))
 }
 
+/// Longest ticket title (characters) and body (bytes): a huge one slows every board load and the command bar.
+const MAX_TITLE: usize = 500;
+const MAX_BODY: usize = 200_000;
+
+/// A ticket's title and body as POST and PATCH take them (None: not sent): a title that isn't blank, neither one huge.
+fn check_text(title: Option<&str>, body: Option<&str>) -> Result<(), Refusal> {
+    if title.is_some_and(|t| js_trim(t).is_empty()) {
+        return Err(bad("title is required"));
+    }
+    if title.is_some_and(|t| t.chars().count() > MAX_TITLE) {
+        return Err(bad(format!("title is too long (at most {MAX_TITLE} characters)")));
+    }
+    if body.is_some_and(|b| b.len() > MAX_BODY) {
+        return Err(bad(format!("body is too long (at most {} KB)", MAX_BODY / 1000)));
+    }
+    Ok(())
+}
+
 /// Saves a board's keys from a key box (`passes.saveBoardKeys`, the server's pass store): the names saved.
 pub type SaveKeys = Arc<dyn Fn(&str, &[(String, Option<Value>, Value)]) -> Result<Vec<String>, Refusal> + Send + Sync>;
 
@@ -284,9 +302,7 @@ impl Writes {
     fn create(&self, req: &Req, slug: &str) -> Result<Reply, Refusal> {
         let b = body_obj(req)?;
         let title = js_trim(&js_string(b.get("title"), "")).to_string();
-        if title.is_empty() {
-            return Err(bad("title is required"));
-        }
+        check_text(Some(&title), Some(&js_string(b.get("body"), "")))?;
         let from_run = req.run.as_deref().map(split_run);
         let want_main = b.get("main") == Some(&Value::Bool(true));
         if !matches!(b.get("main"), None | Some(Value::Null) | Some(Value::Bool(_))) {
@@ -431,9 +447,16 @@ impl Writes {
             Some(_) => return Err(bad(format!("kind must be one of {}", TICKET_KINDS.join(", ")))),
         };
         check_model_effort(&b)?;
-        let defaults = if tool { kind_defaults(kind.as_deref(), self.profile(slug).as_ref().and_then(|p| p.get("taskModels"))) } else { None };
-        let model = b.get("model").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string).or_else(|| defaults.as_ref().map(|d| d.0.clone()));
-        let effort = b.get("effort").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string).or_else(|| defaults.as_ref().map(|d| d.1.clone()));
+        // A task runs on the board's Task models pick for its kind when the user set one, else on its main ticket's model
+        // and effort: the board picks no model of its own.
+        let profile = self.profile(slug);
+        let picked = if tool { kind_defaults(kind.as_deref(), profile.as_ref().and_then(|p| p.get("taskModels"))) } else { None };
+        let top = planner.as_ref().map(|pl| self.tickets.main_of(slug, pl).unwrap_or_else(|| pl.clone()));
+        let text = |v: Option<&Value>| v.and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+        let main_model = top.as_ref().and_then(|m| text(m.get("model")).or_else(|| text(profile.as_ref().and_then(|p| p.get("mainModel")))));
+        let main_effort = top.as_ref().and_then(|m| text(m.get("effort")));
+        let model = text(b.get("model")).or_else(|| picked.as_ref().map(|d| d.0.clone())).or(if tool { main_model } else { None });
+        let effort = text(b.get("effort")).or_else(|| picked.as_ref().map(|d| d.1.clone())).or(if tool { main_effort } else { None });
         let run_ticket = match &from_run {
             Some((rs, rid)) if rs == slug && !rid.is_empty() && !req.huddle => self.tickets.get(slug, rid),
             _ => None,
@@ -448,7 +471,9 @@ impl Writes {
             _ => None,
         };
         let session = b.get("sessionId").filter(|v| truthy(Some(v))).cloned();
-        let main = want_main || (from_run.is_none() && parent_id.is_none() && part_of.is_none() && session.is_none());
+        // One card is one Claude session that does the work itself (Claude starts its own subagents when it needs them);
+        // a main ticket that splits the work into task tickets only when asked for (`main: true`).
+        let main = want_main;
         let main_ticket = planner.as_ref().and_then(|pl| self.tickets.main_of(slug, pl));
         let start_from = if tool {
             main_ticket.as_ref().filter(|m| truthy(m.get("worktree"))).and_then(|m| m.get("branch").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string))
@@ -535,9 +560,6 @@ impl Writes {
                 }),
             });
         }
-        if from_run.is_none() && parent_id.is_none() && part_of.is_none() {
-            self.hooks().suggest_parent(slug, &tid);
-        }
         if let Some(sid) = session.filter(|_| planner.is_none()) {
             let linked = block(self.hooks().link_session(slug, &tid, &js_string(Some(&sid), "")));
             let r = linked.and_then(|()| {
@@ -569,6 +591,7 @@ impl Writes {
     /// `PATCH /api/profiles/:p/tickets/:id`.
     fn patch(&self, req: &Req, slug: &str, id: &str) -> Result<Reply, Refusal> {
         let b = body_obj(req)?;
+        check_text(b.get("title").and_then(Value::as_str), b.get("body").and_then(Value::as_str))?;
         if let Some(st) = b.get("status").filter(|v| !v.is_null())
             && !st.as_str().is_some_and(|s| STATUSES.contains(&s))
         {
@@ -696,6 +719,15 @@ impl Writes {
         if (b.contains_key("model") || b.contains_key("effort") || b.contains_key("ultracode")) && req.run.is_some() {
             return Err((403, "only the user can change a ticket's model or effort".into()));
         }
+        if let Some(m) = b.get("permissionMode") {
+            if req.run.is_some() || req.huddle {
+                return Err((403, "only the user can change a ticket's permission mode".into()));
+            }
+            if !m.is_null() && !m.as_str().is_some_and(|m| crate::runs::runner::PERMISSION_MODES.contains(&m)) {
+                return Err(bad(format!("permissionMode must be null or one of {}", crate::runs::runner::PERMISSION_MODES.join(", "))));
+            }
+            patch.insert("permissionMode".into(), m.clone());
+        }
         if b.contains_key("chrome") || b.contains_key("browsers") {
             if req.run.is_some() || req.huddle {
                 return Err((403, "only the user picks a ticket's browsers".into()));
@@ -790,6 +822,15 @@ impl Writes {
         }
         if !link_only {
             t = self.tickets.update(slug, id, &patch, req.run.is_none()).map_err(|(s, e)| (if s == 409 { 409 } else { 400 }, e))?;
+        }
+        // The running chat switches at once too.
+        if let Some(runs) = self.runs.get() {
+            if b.contains_key("permissionMode") {
+                runs.apply_live(slug, id, json!({ "subtype": "set_permission_mode", "mode": runs.permission_mode(slug, &t) }), "permission mode");
+            }
+            if let Some(m) = b.get("model").and_then(Value::as_str) {
+                runs.apply_live(slug, id, json!({ "subtype": "set_model", "model": m }), "model");
+            }
         }
         if let Some(by) = &started_by {
             self.tickets.mark_started_by(slug, id, by.clone());
@@ -1483,6 +1524,22 @@ pub fn keys_answer_text(asked: &[(String, Value)], saved: &[String], self_: bool
         s.push_str(&format!(" Left empty, not saved: {}.", list(&skipped)));
     }
     s
+}
+
+#[cfg(test)]
+mod check_text_tests {
+    use super::*;
+
+    #[test]
+    fn titles_and_bodies_have_limits() {
+        assert!(check_text(Some("Fix it"), Some("x")).is_ok());
+        assert!(check_text(None, None).is_ok());
+        assert_eq!(check_text(Some("  "), None).unwrap_err(), (400, "title is required".to_string()));
+        assert!(check_text(Some(&"é".repeat(MAX_TITLE)), None).is_ok());
+        assert_eq!(check_text(Some(&"a".repeat(MAX_TITLE + 1)), None).unwrap_err().0, 400);
+        assert!(check_text(None, Some(&"a".repeat(MAX_BODY))).is_ok());
+        assert!(check_text(None, Some(&"a".repeat(MAX_BODY + 1))).unwrap_err().1.starts_with("body is too long"));
+    }
 }
 
 #[cfg(test)]

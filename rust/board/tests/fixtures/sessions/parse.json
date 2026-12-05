@@ -8601,6 +8601,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -8757,6 +8764,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -9015,11 +9029,25 @@
      "title": "flight proposal.",
      "entries": [
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
        "kind": "text",
        "text": "On it."
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -9197,6 +9225,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -9272,6 +9307,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -9433,6 +9475,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -9556,6 +9605,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -9666,6 +9722,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -9729,6 +9792,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -9819,6 +9889,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -10032,6 +10109,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -10251,6 +10335,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -10326,6 +10417,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -10429,6 +10527,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -10506,6 +10611,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -10569,6 +10681,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -10670,6 +10789,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -10787,6 +10913,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -10842,6 +10975,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -10967,6 +11107,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -11022,6 +11169,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -11147,6 +11301,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -11222,6 +11383,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -11301,6 +11469,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -11366,6 +11541,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -11429,6 +11611,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -11514,6 +11703,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -11667,6 +11863,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -11744,6 +11947,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -11819,6 +12029,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -11920,6 +12137,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -12038,6 +12262,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -12199,6 +12430,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -12326,6 +12564,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -12409,6 +12654,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -12527,6 +12779,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -12664,6 +12923,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -12747,6 +13013,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -12842,6 +13115,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -12925,6 +13205,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -13083,6 +13370,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -13146,6 +13440,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -13271,6 +13572,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -13394,6 +13702,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -13490,6 +13805,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -13602,6 +13924,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -13693,6 +14022,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -13862,6 +14198,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -13985,6 +14328,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -14076,6 +14426,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -14210,6 +14567,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -14368,6 +14732,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -14431,6 +14802,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -14510,6 +14888,13 @@
        "rewind": true
       },
       {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
+      },
+      {
        "uuid": "a2026-09-29T01:00:02Z:1",
        "at": "2026-09-29T01:00:02Z",
        "role": "assistant",
@@ -14565,6 +14950,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -14642,6 +15034,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",
@@ -14765,6 +15164,13 @@
        "kind": "text",
        "text": "Draft the flight proposal",
        "rewind": true
+      },
+      {
+       "uuid": "a2026-09-29T01:00:02Z",
+       "at": "2026-09-29T01:00:02Z",
+       "role": "assistant",
+       "kind": "thinking",
+       "text": "hmm"
       },
       {
        "uuid": "a2026-09-29T01:00:02Z:1",

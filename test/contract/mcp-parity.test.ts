@@ -113,7 +113,7 @@ describe("MCP answers as Bun's", () => {
   });
 
   test("changing tickets", async () => {
-    await same("user", "create_ticket", { title: "  Made by MCP ", body: "b", tags: ["#Post Idea", "post idea"], needs: [" Dev-B "], dependsOn: ["x", " "] }, true);
+    await same("user", "create_ticket", { title: "  Made by MCP ", body: "b", tags: ["#Post Idea", "post idea"], needs: [" Dev-B "], dependsOn: ["x", " "], main: true }, true);
     await same("user", "create_ticket", { title: "Bad", status: "sideways" });
     await same("user", "create_ticket", { title: "Bad", needs: "dev" });
     await same("user", "create_ticket", { title: "Bad", gather: [{ id: kid }] });

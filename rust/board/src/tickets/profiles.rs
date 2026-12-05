@@ -11,7 +11,7 @@ use ckanban_core::record::JsonRecord;
 use serde_json::{Map, Value, json};
 
 use super::files::{drop_snippet_scope, js_string};
-use super::norm::{EFFORTS, KIND_DEFAULTS, TICKET_KINDS, effort_help, model_help, slugify, valid_effort, valid_model};
+use super::norm::{EFFORTS, TICKET_KINDS, effort_help, model_help, slugify, valid_effort, valid_model};
 use super::routes::{Reply, Req, Writes, cap_value, user_only_refusal};
 use super::writer::{Refusal, bad, block, now};
 use crate::git::{repo, setup};
@@ -131,7 +131,7 @@ pub fn create(w: &Writes, req: &Req) -> Result<Reply, Refusal> {
     Ok(Reply::Json(201, Value::Object(saved)))
 }
 
-/// `parseTaskModels`: null clears; else kind → {model, effort}, only overrides kept.
+/// `parseTaskModels`: null clears; else kind → {model, effort}: the kinds the user picked a model for (null: follows its main ticket).
 fn parse_task_models(v: &Value) -> Result<Value, String> {
     if v.is_null() {
         return Ok(Value::Null);
@@ -154,10 +154,7 @@ fn parse_task_models(v: &Value) -> Result<Value, String> {
             return Err(format!("taskModels.{kind}: \"{}\" is not an effort level. Use {}.", js_string(effort, "undefined"), EFFORTS.join(", ")));
         }
         let (model, effort) = (model.and_then(Value::as_str).unwrap_or(""), effort.and_then(Value::as_str).unwrap_or(""));
-        let d = KIND_DEFAULTS.iter().find(|(k, _, _)| k == kind).map(|(_, m, e)| (*m, *e)).unwrap_or(("", ""));
-        if model != d.0 || effort != d.1 {
-            out.insert(kind.clone(), json!({ "model": model, "effort": effort }));
-        }
+        out.insert(kind.clone(), json!({ "model": model, "effort": effort }));
     }
     Ok(if out.is_empty() { Value::Null } else { Value::Object(out) })
 }

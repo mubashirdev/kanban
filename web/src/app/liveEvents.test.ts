@@ -384,3 +384,20 @@ test("two quiet periods in a row: only one connection is open at a time", async 
   expect(open).toBe(1);
   expect(y.tab.sources.length).toBe(0);
 });
+
+test("a lost connection is reported in every tab until it opens again", async () => {
+  const b = browser();
+  const c = clock();
+  const a = openTab(b, { timers: c.timers }), x = openTab(b, { timers: c.timers });
+  const seen: boolean[][] = [[], []];
+  a.live.onDown((d) => seen[0].push(d));
+  x.live.onDown((d) => seen[1].push(d));
+  await tick();
+  a.src()!.onopen?.({});
+  a.src()!.onerror?.({});
+  await c.advance(1000);
+  expect(seen).toEqual([[true], [true]]);
+  a.src()!.onopen?.({});
+  await c.advance(1000);
+  expect(seen).toEqual([[true, false], [true, false]]);
+});

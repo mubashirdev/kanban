@@ -53,7 +53,12 @@ pub async fn main_repo(dir: &Path) -> PathBuf {
 /// `snapshotCommit`: a commit of `dir` as it is now (tracked changes and new files included), made with a temporary
 /// index so the folder's own index, files and branches stay as they are. Its parent is HEAD.
 pub async fn snapshot_commit(dir: &Path) -> Result<String, String> {
-    let index = std::env::temp_dir().join(format!("ck-index-{}", crate::git::landing::random_uuid()));
+    // In the folder's own git folder: in the system temp folder `git add -A` took 40 s and more on macOS.
+    let at = git(&["rev-parse", "--git-path", &format!("ck-index-{}", crate::git::landing::random_uuid())], dir).await;
+    if !at.ok() || at.out().is_empty() {
+        return Err(format!("couldn't copy the ticket's folder (rev-parse): {}", at.stderr.trim()));
+    }
+    let index = dir.join(at.out());
     let ix = index.to_string_lossy().to_string();
     let env = [
         ("GIT_INDEX_FILE", ix.as_str()),

@@ -56,7 +56,7 @@ export type LiveDeps<E> = {
   makeAbort?: (() => AbortLike) | null;
 };
 
-type Msg<E> = { type: "event"; event: E } | { type: "reconnected" } | { type: "beat" };
+type Msg<E> = { type: "event"; event: E } | { type: "reconnected" } | { type: "beat"; down?: boolean };
 export const LIVE_NAME = "ckanban-events";
 /** How often the leader says it is alive. */
 export const BEAT_MS = 1000;
@@ -77,6 +77,7 @@ const realTimers: TimersLike = {
 export function createLive<E>(deps: LiveDeps<E>) {
   const listeners = new Set<(e: E) => void>();
   const reconnectListeners = new Set<() => void>();
+  const downListeners = new Set<(down: boolean) => void>();
   const parse = deps.parse ?? ((d: string) => JSON.parse(d) as E);
   const timers = deps.timers ?? realTimers;
   const page = deps.page ?? null;
@@ -90,6 +91,8 @@ export function createLive<E>(deps: LiveDeps<E>) {
   let waitAbort: AbortLike | null = null;
   let beatTimer: unknown = null;
   let lastHeard = timers.now();
+  // The connection is lost and retrying (the leader's beat tells the other tabs).
+  let down = false;
 
   const deliver = (e: E) => {
     for (const l of listeners) {
@@ -104,6 +107,11 @@ export function createLive<E>(deps: LiveDeps<E>) {
         fn();
       } catch {}
     }
+  };
+  const setDown = (now: boolean) => {
+    if (now === down) return;
+    down = now;
+    for (const fn of downListeners) fn(down);
   };
   const post = (msg: Msg<E>) => {
     if (!channel) return;
@@ -142,12 +150,14 @@ export function createLive<E>(deps: LiveDeps<E>) {
     // up (CLOSED) and would leave this tab, and every tab it relays to, without events: reopen it ourselves.
     s.onerror = () => {
       lost = true;
+      setDown(true);
       if (s.readyState !== 2) return;
       timers.setTimeout(() => {
         if (source === s && (role === "leader" || role === "solo")) open(true);
       }, REOPEN_MS);
     };
     s.onopen = () => {
+      setDown(false);
       if (!lost) return;
       lost = false;
       post({ type: "reconnected" });
@@ -166,9 +176,9 @@ export function createLive<E>(deps: LiveDeps<E>) {
     role = "leader";
     waitAbort = null;
     open(missed);
-    post({ type: "beat" });
+    post({ type: "beat", down });
     stopBeat();
-    beatTimer = timers.setInterval(() => post({ type: "beat" }), BEAT_MS);
+    beatTimer = timers.setInterval(() => post({ type: "beat", down }), BEAT_MS);
     return new Promise<void>((res) => {
       releaseLock = res;
     });
@@ -264,6 +274,7 @@ export function createLive<E>(deps: LiveDeps<E>) {
       lastHeard = timers.now();
       if (msg.type === "event") deliver(msg.event);
       else if (msg.type === "reconnected") runReconnect();
+      else if (msg.type === "beat") setDown(!!msg.down);
     };
     timers.setInterval(watch, WATCH_MS);
     page?.on("visible", watch);
@@ -310,6 +321,14 @@ export function createLive<E>(deps: LiveDeps<E>) {
       start();
       return () => {
         reconnectListeners.delete(fn);
+      };
+    },
+    /** Called when the live connection is lost (true) and when it is back (false). */
+    onDown(fn: (down: boolean) => void): () => void {
+      downListeners.add(fn);
+      start();
+      return () => {
+        downListeners.delete(fn);
       };
     },
     /**

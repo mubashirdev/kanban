@@ -69,8 +69,11 @@ function focusables(el: HTMLElement): HTMLElement[] {
 /**
  * Keeps Tab inside `ref`, focuses it on open (unless something inside already has focus) and gives focus back on close.
  * `focusContainer`: focus the container itself, not its first control (e.g. so Esc still closes the panel).
+ * `keepTab` false lets Tab leave (a panel beside other usable panels); it may change while open.
  */
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, focusContainer = false) {
+export function useFocusTrap(ref: RefObject<HTMLElement | null>, focusContainer = false, keepTab = true) {
+  const keep = useRef(keepTab);
+  keep.current = keepTab;
   // What had focus when this opened, read on the first render: by the time effects run, an autoFocus field inside
   // has already taken focus, and giving focus back to that (now gone) field would leave it nowhere.
   const opener = useRef<HTMLElement | null | undefined>(undefined);
@@ -84,7 +87,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, focusContainer 
       (first ?? el).focus({ preventScroll: true });
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || e.defaultPrevented) return;
+      if (e.key !== "Tab" || e.defaultPrevented || !keep.current) return;
       const f = focusables(el);
       if (!f.length) return;
       const first = f[0];

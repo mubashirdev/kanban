@@ -5,7 +5,7 @@ import { anyLayerOpen } from "../lib/layers";
 import { useViewportFit } from "../lib/sheet";
 import { markOpened } from "../features/board/cardState";
 import { setLearnedVersions } from "../lib/models";
-import { api, copy, onReconnect, subscribe, waitsForSlot, type Health, type InboxItem, type Job, type McpState, type Profile, type Schedule, type Status, type Ticket } from "../lib/api";
+import { api, copy, onLiveDown, onReconnect, subscribe, waitsForSlot, type Health, type InboxItem, type Job, type McpState, type Profile, type Schedule, type Status, type Ticket } from "../lib/api";
 import { avatarColor, avatarLetter } from "../features/avatar/avatar";
 import { BugReportDialog } from "../features/settings/BugReportDialog";
 import { AutomationsDialog } from "../features/schedules/AutomationsDialog";
@@ -56,7 +56,7 @@ import { BoardSwitcher, ShortcutsDialog } from "./Shortcuts";
 import { CommandBar, type CommandAction } from "./CommandBar";
 import { HintLegend, KeyHint, useHintReveal } from "../components/KeyHint";
 import { teamButtonText } from "../features/huddle/huddleText";
-import { TicketDrawer } from "../features/ticket/TicketDrawer";
+import { TicketDrawer, unsavedEdit } from "../features/ticket/TicketDrawer";
 import { clampChatWidth, COLUMN_DEFAULT } from "../features/chat/sideChatLayout";
 import type { PanelId } from "./panelState";
 import { usePanels, useWindowWidth } from "../hooks/usePanels";
@@ -249,6 +249,8 @@ export function App() {
 
   const slugRef = useRef(slug);
   slugRef.current = slug;
+  const profilesRef = useRef(profiles);
+  profilesRef.current = profiles;
   const {
     doneLoading, donePaged, doneUnseen, doneUnseenRef, extraIds, loadJobs, loadMoreDone, loadSchedules, loadTickets,
     refreshSchedulesSoon, setDoneUnseen, takeExtra, ticketsRef,
@@ -293,10 +295,23 @@ export function App() {
       try {
         prev = new URL(e.oldURL).hash;
       } catch {}
+      // Back (or a link) away from a ticket with an unsaved description: stay on it and ask first.
+      const ticketIn = (hash: string) => hash.replace(/\?.*$/, "").split("/")[2] ?? "";
+      if (unsavedEdit.ask && prev && ticketIn(prev) !== ticketIn(location.hash)) {
+        history.pushState(null, "", prev);
+        unsavedEdit.ask();
+        return;
+      }
       settleMessagesEntry(history, location.hash, prev, hashFor(slugRef.current));
       setMsgRoute(messagesRoute(location.hash));
       if (location.hash.startsWith("#/~")) return;
       const h = parseHash();
+      // No such board (a typo, a deleted board): stay where we were, as a fresh load does.
+      if (h.slug && profilesRef.current && !profilesRef.current.some((p) => p.slug === h.slug)) {
+        history.replaceState(null, "", prev || hashFor(slugRef.current));
+        toast(`There's no board named "${h.slug}".`, { tone: "error" });
+        return;
+      }
       if (h.slug) setSlug(h.slug);
       setOpenId(h.ticket);
       stepped.current = false;
@@ -385,6 +400,18 @@ export function App() {
   const [awake, setAwake] = useState(false);
   useEffect(() => { api.awakeState().then((s) => setAwake(s.held)).catch(() => {}); }, []);
 
+  // The live connection is lost: after a few seconds a slim note says the board may be behind (not for a short blip).
+  const [liveDown, setLiveDown] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onLiveDown((down) => {
+      clearTimeout(timer);
+      if (down) timer = setTimeout(() => setLiveDown(true), 5000);
+      else setLiveDown(false);
+    });
+    return () => { off(); clearTimeout(timer); };
+  }, []);
+
   useEffect(() => onReconnect(() => {
     api.restartState().then(setRestart).catch(() => {});
     // Back after a restart into another version (Update now): load that version's page.
@@ -470,6 +497,12 @@ export function App() {
 
   // The remembered board may be gone (deleted, or another ckanban on this port): wait until the board list confirms it.
   const slugKnown = !!slug && !!profiles?.some((p) => p.slug === slug);
+  // The board's tickets didn't load (the daemon answered with an error or not at all): the reason, with Retry.
+  const [loadFailed, setLoadFailed] = useState<string | null>(null);
+  const loadBoard = useCallback((board: string) => {
+    setLoadFailed(null);
+    loadTickets(board).catch((e) => { if (slugRef.current === board) setLoadFailed(e.message); });
+  }, [loadTickets]);
   useEffect(() => {
     if (!slug || !slugKnown) return;
     try {
@@ -484,10 +517,10 @@ export function App() {
     setLoadedSlug(null);
     setSchedules(null);
     setJobs(null);
-    loadTickets(slug).catch((e) => setError(e.message));
+    loadBoard(slug);
     loadSchedules(slug);
     loadJobs(slug);
-  }, [slug, slugKnown, loadSchedules, loadJobs, loadTickets]);
+  }, [slug, slugKnown, loadSchedules, loadJobs, loadBoard]);
 
   useEffect(
     () =>
@@ -553,9 +586,14 @@ export function App() {
         }
         if (e.type === "ticket.deleted" && e.profile === slug) {
           setTickets((ts) => ts.filter((t) => t.id !== e.id));
+          // The open ticket was deleted (here its drawer closes first, so this is another tab or Claude): back to the board.
+          if (parseHash().ticket === e.id) {
+            closeTicket();
+            toast("That ticket was deleted.");
+          }
         }
       }),
-    [slug, loadProfiles, refreshInboxSoon, refreshSchedulesSoon],
+    [slug, loadProfiles, refreshInboxSoon, refreshSchedulesSoon, closeTicket],
   );
 
   const profile = useMemo(() => profiles?.find((p) => p.slug === slug) ?? null, [profiles, slug]);
@@ -589,8 +627,14 @@ export function App() {
     if ((held && held.status !== "done") || fetchedOpen.current.has(`${slug}/${openId}`)) return;
     fetchedOpen.current.add(`${slug}/${openId}`);
     const board = slug;
-    api.ticketsByIds(board, [openId]).then((page) => takeExtra(board, page)).catch(() => {});
-  }, [openId, slug, ticketsLoaded, open?.status, takeExtra]);
+    api.ticketsByIds(board, [openId]).then((page) => {
+      takeExtra(board, page);
+      // A link to a ticket this board doesn't have (deleted, moved, or another board's): show the board instead.
+      if (page.tickets.some((t) => t.id === openId) || parseHash().ticket !== openId) return;
+      closeTicket();
+      toast("That ticket isn't on this board. It may have been deleted or moved.");
+    }).catch(() => {});
+  }, [openId, slug, ticketsLoaded, open?.status, takeExtra, closeTicket]);
   // Opening a ticket (or having it open when it starts waiting) stops its "Your turn" pulse.
   useEffect(() => {
     if (openId) markOpened(openId);
@@ -1003,8 +1047,19 @@ export function App() {
         </div>
       )}
 
-      {profile && checkinOffer(profile, mcp, schedules) && (
-        <div className="banner info" role="status">
+      {profile && loadFailed && !ticketsLoaded && !msgRoute && (
+        <div className="banner error load-failed" role="alert">
+          <span>Couldn't load this board: {loadFailed}</span>
+          <button className="btn small" onClick={() => loadBoard(profile.slug)}>Retry</button>
+        </div>
+      )}
+      {liveDown && !msgRoute && (
+        <div className="banner warn" role="status"><span>Reconnecting… changes may be out of date.</span></div>
+      )}
+
+      {/* Phones show these on the Board tab only (Now has its own short notice), so Now and Ask keep the screen. */}
+      {profile && (!phone || phoneTab === "board") && checkinOffer(profile, mcp, schedules) && (
+        <div className="banner info checkin" role="status">
           <span>
             Want Claude to check {checkinOffer(profile, mcp, schedules)} every work hour and tell you what needs you? Hours with nothing new leave no ticket.
           </span>
@@ -1020,7 +1075,7 @@ export function App() {
         </div>
       )}
 
-      {helper.status?.notice && !msgRoute && (
+      {helper.status?.notice && !msgRoute && !phone && (
         <HelperNotice status={helper.status} onSettings={() => setNotifications(true)}
           onSeen={() => void helperApi.noticeSeen().then(setHelperStatus, () => {})} />
       )}
@@ -1232,7 +1287,8 @@ export function App() {
         beside={columnShown ? { right: columnWidth, top: topbarBottom } : null}
         tabRequest={huddleTab?.id === open.id ? { tab: "huddle", n: huddleTab.n, huddleId: huddleTab.huddleId } : null}
         huddleSeed={huddleSeed?.id === open.id ? { seed: huddleSeed.seed, n: huddleSeed.n } : null}
-        onOpenTeam={(r) => openPanel("team", r)} onPin={(on) => pin(open.id, on)} />}
+        onOpenTeam={(r) => openPanel("team", r)} onPin={(on) => pin(open.id, on)}
+        onRunInTerminal={health?.pty !== false ? runInTerminal : undefined} />}
       {profileDialog && (
         <ProfileDialog
           profile={profileDialog === "edit" ? profile : null}

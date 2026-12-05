@@ -54,7 +54,7 @@ async function script(d: Daemon, check: boolean): Promise<Step[]> {
   const other = join(d.project, "other");
   await Bun.write(join(other, "README.md"), "other\n");
   expectStatus(await call("other board", "POST", "/api/profiles", { name: "Other board", path: other }), 201, "other board");
-  const patched = await call("board patch", "PATCH", P, { name: "Writes 2", copyFiles: [" .env ", ".env", ""], stallMinutes: 30, runCapUsd: 0, freshChatTokens: 1234.6, taskModels: { build: { model: "sonnet", effort: "low" }, review: { model: "fable", effort: "high" } }, claudeAiConnectors: "none", ultracode: true });
+  const patched = await call("board patch", "PATCH", P, { name: "Writes 2", copyFiles: [" .env ", ".env", ""], stallMinutes: 30, runCapUsd: 0, freshChatTokens: 1234.6, taskModels: { build: { model: "sonnet", effort: "low" } }, claudeAiConnectors: "none", ultracode: true });
   expectStatus(patched, 200, "board patch");
   if (check) expect(patched.data).toMatchObject({ name: "Writes 2", copyFiles: [".env"], stallMinutes: 30, runCapUsd: null, freshChatTokens: 1235, taskModels: { build: { model: "sonnet", effort: "low" } }, claudeAiConnectors: "none", ultracode: true });
   expectStatus(await call("board bad stall", "PATCH", P, { stallMinutes: 1.5 }), 400, "bad stall");

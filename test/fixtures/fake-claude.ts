@@ -131,6 +131,18 @@ function drain() {
   while (inbox.length) take(inbox.shift()!);
 }
 
+// FAKE_MODE=interrupt_early: the host interrupts before the turn starts. Like the real CLI, the queued first message is
+// dropped unread (no replay), an error result ends the empty turn, and the process then waits for input to end.
+if (process.env.FAKE_MODE === "interrupt_early") {
+  while (!controls.some((c) => c.request?.subtype === "interrupt")) await Bun.sleep(10);
+  const c = controls.find((x) => x.request?.subtype === "interrupt");
+  // Written directly: emit() reads settings set up further down.
+  process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: c.request_id } }) + "\n");
+  process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, num_turns: 0, result: "" }) + "\n");
+  inbox.length = 0;
+  while ((await nextMessage()) !== null) inbox.length = 0;
+  process.exit(0);
+}
 const first = streamIn ? await nextMessage() : null;
 if (process.env.FAKE_ARGS_FILE) {
   // FAKE_ENV_KEYS=A,B: also records those environment variables (null when unset), to check what a run was given.

@@ -1,4 +1,5 @@
 import { fuzzyMatch } from "../../lib/fuzzy";
+import { aliasLabel, MODELS } from "../../lib/models";
 
 /** A slash command a ticket chat can run (GET <ticket>/commands). */
 export interface SlashCommand {
@@ -9,11 +10,13 @@ export interface SlashCommand {
   description: string;
 }
 
-export const SLASH_GROUPS: { kind: SlashCommand["kind"]; label: string }[] = [
-  { kind: "skill", label: "Skills" },
-  { kind: "command", label: "Commands" },
-  { kind: "builtin", label: "Built-ins" },
-];
+/** Picker sections, like Claude Code's: commands first, then the user's own skills, each plugin's, then Claude Code's. */
+export function slashGroup(c: SlashCommand): { order: number; label: string } {
+  if (c.kind === "builtin") return { order: 0, label: "Commands" };
+  if (c.source === "user" || c.source === "project") return { order: 1, label: "Your skills and commands" };
+  if (c.source === "plugin") return { order: 2, label: `Plugin · ${c.name.slice(0, c.name.indexOf(":"))}` };
+  return { order: 3, label: "Claude Code skills" };
+}
 
 /** The `/query` being typed: only as the message's first word, with the caret still in it. */
 export function slashQuery(value: string, caret: number): string | null {
@@ -23,25 +26,83 @@ export function slashQuery(value: string, caret: number): string | null {
 }
 
 /**
- * Matches for the query, grouped by kind in picker order. Names starting with it win: when there are any, fuzzy
- * matches are left out, so a fuzzy skill never sits above (and gets picked instead of) /model for "/mo".
+ * Matches for the query. No query: every command by section. Otherwise ranked like Claude Code's menu: exact name,
+ * then name prefix, then name substring, then description; built-ins win ties. Fuzzy matches only when nothing else fits.
  */
 export function matchCommands(list: SlashCommand[], query: string): SlashCommand[] {
   const q = query.toLowerCase();
+  const group = (c: SlashCommand) => slashGroup(c);
+  if (!q) return [...list].sort((a, b) => group(a).order - group(b).order || group(a).label.localeCompare(group(b).label) || a.name.localeCompare(b.name));
   const scored = list.flatMap((c) => {
     const name = c.name.toLowerCase();
     // Plugin skills match on their own name too: "/brain" finds superpowers:brainstorming.
-    const short = name.includes(":") ? name.slice(name.lastIndexOf(":") + 1) : name;
+    const short = name.slice(name.lastIndexOf(":") + 1);
     // A skill's own name beats its plugin's: "/re" means retro before respond-io:anything.
-    if (short.startsWith(q) || name.startsWith(q)) return [{ c, rank: 0, score: short.startsWith(q) ? 0 : 1 }];
-    const m = fuzzyMatch(name, q);
-    return m ? [{ c, rank: 1, score: m.score }] : [];
+    const score = short.startsWith(q) ? 0 : 1;
+    const tier = name === q || short === q ? 0 : short.startsWith(q) || name.startsWith(q) ? 1 : name.includes(q) ? 2 : c.description.toLowerCase().includes(q) ? 3 : -1;
+    return tier < 0 ? [] : [{ c, tier, score }];
   });
-  const order = (k: SlashCommand["kind"]) => SLASH_GROUPS.findIndex((g) => g.kind === k);
-  const prefix = scored.filter((x) => x.rank === 0);
-  return (prefix.length ? prefix : scored)
-    .sort((a, b) => order(a.c.kind) - order(b.c.kind) || a.rank - b.rank || a.score - b.score || a.c.name.localeCompare(b.c.name))
+  const found = scored.length ? scored : list.flatMap((c) => {
+    const m = fuzzyMatch(c.name.toLowerCase(), q);
+    return m ? [{ c, tier: 4, score: m.score }] : [];
+  });
+  return found
+    .sort((a, b) => a.tier - b.tier || a.score - b.score || group(a.c).order - group(b.c).order || a.c.name.localeCompare(b.c.name))
     .map((s) => s.c);
+}
+
+/** Built-ins that take nothing after their name: Tab completes them without a trailing space. */
+const NO_ARGS = new Set(["plan", "interrupt", "terminal", "context"]);
+export const takesArgs = (c: SlashCommand) => !(c.kind === "builtin" && NO_ARGS.has(c.name));
+
+export interface SlashArg { value: string; description: string }
+
+/** What the board's /model, /effort and /mode accept (chat/slash.rs), offered after `/model ` and the rest. */
+export const SLASH_ARGS: Record<string, SlashArg[]> = {
+  model: [...MODELS.map((m) => ({ value: m, description: aliasLabel(m) ?? m })), { value: "default", description: "The board's model" }],
+  effort: [
+    { value: "low", description: "Quickest, least thinking" },
+    { value: "medium", description: "Balanced" },
+    { value: "high", description: "Thinks harder" },
+    { value: "xhigh", description: "Thinks much harder" },
+    { value: "max", description: "Most thinking, slowest" },
+    { value: "ultracode on", description: "Helper agents for every big task (uses much more of your plan)" },
+    { value: "ultracode off", description: "No helper-agent workflows" },
+    { value: "default", description: "The board's effort" },
+  ],
+  mode: [
+    { value: "default", description: "Ask before edits and commands" },
+    { value: "acceptEdits", description: "Allow edits, ask before commands" },
+    { value: "plan", description: "Plan first, change nothing until you approve" },
+    { value: "auto", description: "Claude decides what to ask" },
+    { value: "bypassPermissions", description: "Never ask" },
+  ],
+};
+
+/** The argument being typed after `/model `, `/effort ` or `/mode `, with the caret at the end of the message. */
+export function argQuery(value: string, caret: number): { command: string; query: string } | null {
+  if (value.slice(caret).trim()) return null;
+  const m = /^\/(\w+)\s+([^\n]*)$/.exec(value.slice(0, caret));
+  return m && SLASH_ARGS[m[1]] ? { command: m[1], query: m[2] } : null;
+}
+
+/** Arguments starting with the query; none once it names one exactly (nothing left to pick, Enter sends). */
+export function matchArgs(command: string, query: string): SlashArg[] {
+  const q = query.trim().toLowerCase();
+  const list = SLASH_ARGS[command] ?? [];
+  if (list.some((a) => a.value.toLowerCase() === q)) return [];
+  return list.filter((a) => a.value.toLowerCase().startsWith(q));
+}
+
+/** The values the ticket uses now, marked in the argument list (unset: the board default). */
+export function currentArgs(t: { model?: string | null; effort?: string | null; ultracode?: boolean | null; permissionMode?: string | null }): Record<string, string[]> {
+  // "ultracode" saved as the effort (the first version) reads as xhigh with ultracode on.
+  const ultra = t.ultracode ?? (t.effort === "ultracode" ? true : null);
+  return {
+    model: [t.model || "default"],
+    effort: [(t.effort === "ultracode" ? "xhigh" : t.effort) || "default", ...(ultra === null ? [] : [ultra ? "ultracode on" : "ultracode off"])],
+    mode: [t.permissionMode || "bypassPermissions"],
+  };
 }
 
 /** The command a sent message starts with, if it's one the chat knows. */

@@ -118,3 +118,21 @@ fn parse_phases() {
     let r = p.result();
     println!("result(): {:?} ({} entries)", t.elapsed(), r.entries.len());
 }
+
+#[test]
+fn thinking_and_the_task_list_become_chat_entries() {
+    let lines = [
+        r#"{"type":"assistant","uuid":"a1","timestamp":"t1","message":{"content":[{"type":"thinking","thinking":"Plan the steps."},{"type":"tool_use","id":"tc1","name":"TaskCreate","input":{"subject":"Write a.txt"}}]}}"#,
+        r#"{"type":"user","uuid":"u1","timestamp":"t2","message":{"content":[{"type":"tool_result","tool_use_id":"tc1","content":"Task #1 created successfully: Write a.txt"}]}}"#,
+        r#"{"type":"assistant","uuid":"a2","timestamp":"t3","message":{"content":[{"type":"tool_use","id":"tc2","name":"TaskUpdate","input":{"taskId":"1","status":"completed"}}]}}"#,
+        r#"{"type":"assistant","uuid":"a3","timestamp":"t4","message":{"content":[{"type":"thinking","thinking":""}]}}"#,
+    ];
+    let parsed = ckanban_board::sessions::parser::parse_session(&(lines.join("\n") + "\n"));
+    let e: Vec<&serde_json::Value> = parsed.entries.iter().collect();
+    assert_eq!(e[0]["kind"], "thinking");
+    assert_eq!(e[0]["text"], "Plan the steps.");
+    assert_eq!(e[1]["todos"][0]["status"], "pending");
+    assert_eq!(e[2]["todos"], serde_json::json!([{ "content": "Write a.txt", "status": "completed", "activeForm": null }]));
+    // Empty thinking (summaries off) adds nothing.
+    assert_eq!(e.len(), 3);
+}

@@ -192,6 +192,8 @@ body {
 code, pre { font-family: var(--mono); font-size: var(--fs-xs); }
 a { color: var(--info); }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* The browser's own grey is 3.4:1 on the dark surface; --muted passes 4.5:1 in both themes. */
+::placeholder { color: var(--muted); opacity: 1; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 /* Below the header: the board column and, on computers, the side panel column (SidePanels.tsx). Never scrolls sideways. */
@@ -333,6 +335,8 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .banner code { background: color-mix(in srgb, currentColor 10%, transparent); padding: var(--sp-1) var(--sp-2h); border-radius: var(--r-sm); }
 .banner a { color: inherit; text-decoration: underline; }
 .banner.error { background: var(--err-soft); color: var(--err); cursor: pointer; }
+/* The board didn't load: only its Retry button is clickable. */
+.banner.error.load-failed { cursor: default; }
 .banner.inline { border-radius: var(--r-sm); border: 0; margin: 0 var(--sp-5) var(--sp-4); cursor: default; display: block; }
 .banner.inline.load-error { margin: 0; }
 .banner.inline.notice { display: flex; align-items: flex-start; }
@@ -367,6 +371,12 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
   .banner.update-banner.has-action > span:first-child { flex-basis: 100%; }
   .update-banner > .btn { min-height: var(--tap); }
   .banner.update-banner .icon-btn { width: var(--tap); height: var(--tap); }
+}
+/* The hourly check-in offer (App.tsx), on the phone's Board tab: the text on its line, the buttons and × under it. */
+@media (max-width: 720px) {
+  .banner.checkin { flex-wrap: wrap; row-gap: var(--sp-2); }
+  .banner.checkin > span:first-child { flex-basis: 100%; }
+  .banner.checkin .icon-btn { width: var(--tap); height: var(--tap); }
 }
 /* Claude's sign-in (features/claudeSignin): a rounded strip under the header, yellow before it runs out, red once
    signed out (the words say which, not only the colour); Sign in on the right. */
@@ -440,6 +450,9 @@ body.show-hints .sortable-card:not(:focus) .key-hint.card-keys { display: none; 
 .column-head { display: flex; align-items: center; gap: var(--sp-2h); padding: var(--sp-3h) var(--sp-3h) var(--sp-1) var(--sp-4); }
 .column-title { margin: 0; line-height: inherit; font-weight: 700; font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .column-head > :not(.column-title) { flex-shrink: 0; white-space: nowrap; }
+/* A narrow column keeps its title readable: the "needs you" pill gives way first. */
+.column-head > .column-title { flex-shrink: 0; }
+.column-head > .count.needs-you { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .count { display: inline-block; font-size: var(--fs-2xs); color: var(--muted); background: var(--surface); border-radius: var(--r-pill); padding: 0 var(--sp-3); }
 .count.needs-you { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--warn); background: var(--warn-soft); font-weight: 700; }
 .count.needs-you::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
@@ -750,6 +763,8 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 /* Long links, paths and inline code wrap instead of widening the chat on phones. */
 .md { overflow-wrap: anywhere; min-width: 0; }
 .md table { display: block; max-width: 100%; overflow-x: auto; }
+/* Cells keep whole words, so a wide table scrolls sideways instead of breaking "Heading" into "Hea/ding". */
+.md :is(th, td) { overflow-wrap: normal; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md pre { background: var(--surface-2); padding: var(--sp-3h); border-radius: var(--r-sm); overflow-x: auto; }
@@ -931,6 +946,8 @@ textarea { resize: vertical; font-size: var(--fs-md); }
 .confirm-text p { margin: 0 0 var(--sp-3); font-size: var(--fs-md); }
 .confirm-text code { font-size: var(--fs-xs); background: var(--surface-2); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); overflow-wrap: anywhere; }
 .confirm-actions { padding: var(--sp-3) var(--sp-6) var(--sp-5); }
+/* The other version of a description in the "changed while you edited" confirm: wraps and scrolls inside the dialog. */
+.confirm-conflict { margin: var(--sp-2) 0; padding: var(--sp-2h) var(--sp-3); max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: var(--fs-sm); background: var(--surface-2); border-radius: var(--r-sm); }
 
 /* session picker */
 .picker-list.sessions { max-height: 380px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); }
@@ -1259,6 +1276,33 @@ body > .output-view.reader { position: fixed; }
 .waiting-card li span:first-child { overflow-wrap: anywhere; }
 .waiting-time { flex: none; color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .waiting-note { font-size: var(--fs-xs); color: var(--muted); }
+/* A tool waiting for the user's OK (permission ask) and Claude's plan in plan mode. */
+.ask-card { align-self: flex-start; width: min(560px, 100%); max-width: 100%; border: 1px solid var(--border); border-left: 3px solid var(--warn); border-radius: var(--r-md); background: var(--surface); padding: var(--sp-3h) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2h); }
+.ask-title { font-weight: 600; font-size: var(--fs-sm); color: var(--warn); }
+.ask-desc, .ask-file { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ask-file { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
+.ask-code { margin: 0; padding: var(--sp-2h) var(--sp-3h); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; }
+.ask-del { color: var(--err); }
+.ask-add { color: var(--ok); }
+.ask-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.ask-actions .btn { min-height: 40px; }
+/* "Always allow Bash(<whole command>)" wraps inside the card instead of widening the chat. */
+.ask-actions .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.plan-card { border-left-color: var(--accent); }
+.plan-card .ask-title { color: var(--accent-text); }
+.plan-body { max-height: 420px; overflow: auto; font-size: var(--fs-sm); }
+.plan-then { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); white-space: nowrap; }
+.plan-then select { min-width: 0; flex: 1; }
+.plan-then select, .plan-note { font-size: var(--fs-lg); }
+.plan-note { width: 100%; }
+.todo-card { margin-top: var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); padding: var(--sp-3) var(--sp-4); }
+.todo-title { font-weight: 600; font-size: var(--fs-xs); color: var(--muted); }
+.todo-card ul { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.todo-card li { display: flex; gap: var(--sp-3); font-size: var(--fs-sm); }
+.todo-card li.todo-completed { color: var(--muted); text-decoration: line-through; }
+.todo-card li.todo-in_progress { font-weight: 600; }
+.chat-thinking { align-self: flex-start; max-width: 100%; }
+.thinking-body { padding: var(--sp-2) var(--sp-3h); border-top: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); max-height: 360px; overflow: auto; }
 /* Not with Claude yet: a dashed outline (no fading, so it stays readable); its state is in the line under it. */
 .conv-msg.pending { border: 1px dashed var(--muted); }
 .queued-actions { display: flex; gap: var(--sp-2h); margin-top: var(--sp-2h); }
@@ -1605,7 +1649,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 .saved { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ok); font-weight: 600; }
 .tab-count { margin-left: var(--sp-2h); font-size: var(--fs-2xs); padding: 0 var(--sp-2h); border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); }
 /* Top bar counts sit on the button's corner: a count showing up after load doesn't widen it and move the buttons beside it. */
-.topbar .icon-label .tab-counts { position: absolute; top: -7px; right: -6px; display: flex; gap: var(--sp-1); pointer-events: none; }
+.topbar .icon-label .tab-counts { position: absolute; top: 2px; right: -6px; display: flex; gap: var(--sp-1); pointer-events: none; }
 .topbar .icon-label .tab-count { margin: 0; font-size: var(--fs-2xs); line-height: 15px; box-shadow: 0 0 0 1.5px var(--surface); }
 /* ticket "⋯" menu: session + ticket actions */
 .ticket-menu-wrap { position: relative; flex: none; }
@@ -1708,6 +1752,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
 /* Text reads in a comfortable line length; code, tables and cards use the whole column. */
 .reply-text .md > :where(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, hr) { max-width: 72ch; }
 .reply-text .md p { margin: 0 0 0.6em; }
+.reply-text .md > p:last-child { margin-bottom: 0; }
 /* A quote in Claude's reply (Transcript.tsx draftCards): a card with a "Draft" label and its own Copy button. */
 .md .draft-card { max-width: 72ch; margin: var(--sp-2) 0 var(--sp-3h); padding: var(--sp-1) var(--sp-4) var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
 .md .draft-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 40px; }
@@ -1761,6 +1806,9 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
   /* Shown on hover or focus (the space stays, so nothing jumps); always on the newest reply. */
   .reply-actions { opacity: 0; transition: opacity var(--dur-fast); }
   .turn:hover .reply-actions, .reply-actions:focus-within, .reply-actions.newest, .reply-actions.active { opacity: 1; }
+  /* Older replies: float the row over the reply's corner instead of leaving an empty band under each one (only when
+     nothing follows it in the turn, so it never covers a file card or form). */
+  .reply-actions:not(.newest):not(.active):last-child { position: absolute; right: 0; bottom: 0; margin: 0; background: var(--bg); border-radius: var(--r-sm); }
 }
 @media (max-width: 720px), (hover: none) {
   /* Phone: under the last reply of each turn, big enough to tap. */
@@ -2088,8 +2136,6 @@ button.your-turn.go:focus-visible { outline: 2px solid currentColor; outline-off
    when the ticket covers it, keeps its look but stops costing frames. Paused, so it carries on where it was. */
 .card[data-still], .card[data-still]::after, .card[data-still] *, .card[data-still] *::before, .card[data-still] *::after,
 .ck-board-covered .board *, .ck-board-covered .board *::before, .ck-board-covered .board *::after { animation-play-state: paused !important; }
-/* A chat's turn avatars scrolled out of view (stillOffscreen.ts): their blink waits until they are back. */
-.turn-av[data-still] *, .turn-av[data-still] *::before, .turn-av[data-still] *::after { animation-play-state: paused !important; }
 .card.needs-you { border-left: 3px solid var(--warn); }
 .card.needs-you.att-failed, .card.needs-you.att-blocked { border-left-color: var(--err); }
 .card.needs-you.att-review { border-left-color: var(--ok); }
@@ -2280,6 +2326,8 @@ textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--
 .file-tile.xls { background: var(--file-xls); }
 .file-tile.ppt { background: var(--file-ppt); }
 .file-tile.img { background: var(--file-img); }
+/* A picture's chip shows the picture itself at the tile's size (AttachmentChips.tsx). */
+.file-tile.file-thumb { object-fit: cover; background: var(--surface-2); }
 .file-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .file-name { font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-size { font-size: var(--fs-xs); color: var(--muted); }
@@ -3020,6 +3068,12 @@ button.pill:hover { color: var(--text); }
 .slash-item b .slash-name { flex-shrink: 0; color: var(--text); font-size: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .slash-item > span { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .slash-item em { font-style: normal; }
+@media (max-width: 720px) {
+  /* Phone: the name (and its tag) on the first line, the whole description under it; each row a full tap tall. */
+  .slash-item { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-1); min-height: var(--tap); }
+  .slash-item em { grid-row: 1; grid-column: 2; }
+  .slash-item > span { grid-column: 1 / -1; white-space: normal; }
+}
 .cmd-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2h); }
 .cmd-chip { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2h); }
 .cmd-args { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -3061,6 +3115,7 @@ button.pill:hover { color: var(--text); }
 .tool-diff .rm { display: block; background: var(--err-soft); color: var(--err); }
 .tool-diff .ad { display: block; background: var(--ok-soft); color: var(--ok); }
 .tool-diff .gap { display: block; color: var(--muted); }
+.tool-diff .same { display: block; color: var(--muted); }
 .agent-steps li.tool { white-space: normal; overflow: visible; }
 .agent-steps .tool-card { margin-left: var(--sp-4); }
 .agent-steps .tool-row > summary { padding: 0 var(--sp-2); }
@@ -3638,9 +3693,6 @@ button.hd-mode:disabled { cursor: default; }
   .topbar-icon { width: 36px; height: 36px; padding: 0; justify-content: center; align-items: center; border-radius: var(--r-md); }
   .topbar .btn.ghost.topbar-icon { border-color: var(--border); }
   .banner { padding-left: var(--sp-4); padding-right: var(--sp-4); }
-  /* iOS zooms into a field under 16px on focus. !important so no class rule (13px mono fields, the description
-     editor…) can win on a phone; scripts/style-scale.test.ts checks this rule stays and nothing overrides it. */
-  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) { font-size: var(--fs-lg) !important; }
 
   .board-bar { padding: var(--sp-3) var(--sp-4) 0; gap: var(--sp-3); }
   .board-bar .search { flex: 1; }
@@ -5887,4 +5939,72 @@ ul.family-tab-tree { list-style: none; margin: 0; }
 @media (pointer: coarse) {
   /* D2: the step links and Show on board keep the 44px they had before the 24px desktop floor above them. */
   .ws-act, .ft-show { min-height: var(--tap); }
+}
+
+/* ============ Chat, claude.ai style: no avatars on Claude's side, quiet grey bubbles for you, a round composer ============ */
+/* Claude's turns run full width (no avatar column); a new turn gets a little air instead of a name line. */
+.chat-log .turn.claude { grid-template-columns: minmax(0, 1fr); }
+.chat-log .turn.claude > .turn-body { grid-column: 1; }
+.chat-log > .turn.claude.start { margin-top: var(--sp-2); }
+.reply-text { line-height: 1.65; }
+/* Your messages: neutral grey, fully rounded, the time only on hover. */
+.chat-log .conv-msg.user { background: var(--me-bubble); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-5); }
+@media (hover: hover) {
+  .chat-log .me-actions .msg-time { opacity: 0; transition: opacity var(--dur-fast); }
+  .chat-log .user-msg:hover .msg-time, .chat-log .user-msg:focus-within .msg-time { opacity: 1; }
+}
+/* The composer: one soft rounded box, a round send arrow. */
+.chat > .composer, .qc-thread .composer { border-radius: var(--r-md); box-shadow: var(--shadow-sm); padding: var(--sp-3) var(--sp-3h) var(--sp-2h); }
+.chat > .composer:focus-within, .qc-thread .composer:focus-within { border-color: var(--muted); box-shadow: var(--shadow-sm); }
+.chat > .composer .btn.send-round, .qc-thread .composer .btn.send-round { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; justify-content: center; }
+.chat > .composer .btn.send-round:not(.primary), .chat > .composer .btn.send-round:disabled, .qc-thread .composer .btn.send-round:not(.primary), .qc-thread .composer .btn.send-round:disabled { background: var(--surface-2); border-color: transparent; color: var(--muted); }
+/* Phones and touch screens keep the 44px round Send (B05): the 32px above comes after the phone rules. */
+@media (max-width: 720px), (pointer: coarse) {
+  .chat > .composer .btn.send-round, .qc-thread .composer .btn.send-round { width: var(--tap); min-width: var(--tap); height: var(--tap); }
+}
+/* Thinking: a quiet line like a step (inside the steps list or on its own), not a boxed monospace button. */
+.chat-log .chat-thinking { border: 0; background: none; color: var(--muted); font-size: var(--fs-sm); }
+.chat-log .chat-thinking > summary { display: inline-flex; align-items: center; gap: var(--sp-2h); padding: var(--sp-1) 0; font-family: inherit; font-size: var(--fs-sm); list-style: none; }
+.chat-log .chat-thinking > summary::-webkit-details-marker { display: none; }
+.chat-log .chat-thinking > summary::before { content: "✻"; width: 14px; text-align: center; }
+.chat-log .chat-thinking > summary::after { content: "▸"; font-size: var(--fs-2xs); transition: transform var(--dur-base); }
+.chat-log .chat-thinking[open] > summary::after { transform: rotate(90deg); }
+.chat-log .chat-thinking > summary:hover { color: var(--text); }
+.chat-log .thinking-body { border-top: 0; border-left: 2px solid var(--border); margin: var(--sp-1) 0 var(--sp-2) var(--sp-2h); padding: var(--sp-1) var(--sp-3h); font-size: var(--fs-sm); }
+.steps-line .chat-thinking { margin-left: var(--sp-4); padding-left: var(--sp-1); }
+/* Several tasks working: the lead on its own line, one task per line under it. */
+.steps-live-list { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+/* Jump to latest: a small round arrow centred over the bottom of the chat, as on claude.ai. */
+.chat-log .jump-latest { align-self: center; min-width: 32px; height: 32px; padding: 0 var(--sp-3); }
+/* Attach: a quiet round icon like the send arrow; the word stays for screen readers. */
+.chat > .composer .image-pick, .qc-thread .composer .image-pick { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; justify-content: center; border-color: transparent; background: none; color: var(--muted); }
+.chat > .composer .image-pick:hover:not(:disabled), .qc-thread .composer .image-pick:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.chat > .composer .image-pick-label, .qc-thread .composer .image-pick-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Board notes, setup rows and notices: one quiet style, a muted line on the left like the steps. */
+.chat-log .chat-note, .chat-log .setup-row { align-self: flex-start; background: none; padding: var(--sp-1) 0; margin: 0; border-radius: 0; font-size: var(--fs-sm); }
+.chat-log .setup-row summary { background: none; padding: 0; text-align: left; }
+.chat-log .setup-row summary:hover { color: var(--text); }
+.chat-log .banner.inline.notice { margin: 0; padding: var(--sp-1) 0; background: none; color: var(--muted); align-items: center; gap: var(--sp-2); }
+/* A reply's files: a light outlined chip, not a heavy grey bar. */
+.chat-log .chat-files { align-self: flex-start; }
+.chat-log .chat-files-head { width: fit-content; background: none; border: 1px solid var(--border); border-radius: var(--r-pill); }
+.chat-log .chat-files-head:hover { background: var(--surface-2); }
+/* Ticket chat at a claude.ai reading width: on a wide screen (ticket panel closed) it stays a centred column. */
+.panel-main > .chat { --read-max: 820px; }
+/* The old-chat line is short now: keep it on one line, cut with … if the box is narrow. */
+.composer-foot.one-row .composer-meta { min-width: 0; }
+.composer-foot.one-row .composer-hint.composer-old { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-decoration: none; }
+.composer-foot.one-row .composer-hint.composer-old:hover { text-decoration: underline; }
+
+/* iOS and iPadOS zoom into a field under 16px on focus, so phones and touch tablets get 16px fields. !important so no
+   class rule (13px mono fields, the description editor…) can win; scripts/style-scale.test.ts checks this rule stays and
+   nothing overrides it. */
+@media (max-width: 720px), (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) { font-size: var(--fs-lg) !important; }
+}
+/* Touch tablets wider than a phone: the ticket header's Pin and cost and the composer's Context chip at full tap size
+   (their own rules come after the touch block above). */
+@media (pointer: coarse) {
+  .icon-btn.pin-toggle { width: var(--tap); height: var(--tap); }
+  .head-cost, .composer-foot.one-row .ctx-chip { min-height: var(--tap); }
 }

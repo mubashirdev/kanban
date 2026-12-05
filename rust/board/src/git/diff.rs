@@ -316,12 +316,13 @@ impl Drop for TempIndex {
 
 async fn diff_from(dir: &Path, mb: &Mb, ignore_whitespace: bool) -> Result<TicketDiff, DiffError> {
     let branch = current_branch(dir).await;
-    let index = TempIndex(std::env::temp_dir().join(format!(
-        "ckanban-diff-{}-{}-{}.index",
-        std::process::id(),
-        ckanban_core::time::now_ms() as u64,
-        ckanban_core::atomic::new_id()
-    )));
+    // In the repo's own git folder: in the system temp folder `git add -A` took 40 s and more on macOS.
+    let name = format!("ckanban-diff-{}-{}-{}.index", std::process::id(), ckanban_core::time::now_ms() as u64, ckanban_core::atomic::new_id());
+    let at = run(&["git", "rev-parse", "--git-path", &name], dir, &[], None).await;
+    if !at.ok() || at.out().is_empty() {
+        return Err(err(500, format!("git failed: {}", at.stderr.trim())));
+    }
+    let index = TempIndex(dir.join(at.out()));
     let idx = index.0.to_string_lossy().to_string();
     let env = [("GIT_INDEX_FILE", idx.as_str())];
     let mut r = run(&["git", "read-tree", "HEAD"], dir, &env, None).await;
@@ -649,6 +650,9 @@ mod tests {
         assert_eq!((d.additions, d.deletions), (2, 0));
         // The real index is untouched: untracked.txt is still untracked.
         assert_eq!(sh(&wt, &["status", "--porcelain"]).await, "?? untracked.txt");
+        // The throwaway index sat in the copy's own git folder and is gone again.
+        let left: Vec<String> = fs::read_dir(repo.join(".git/worktrees/wt")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert!(!left.iter().any(|n| n.starts_with("ckanban-diff-")), "{left:?}");
         let j = d.to_json();
         assert_eq!(j.as_object().unwrap().keys().collect::<Vec<_>>(), ["base", "mergeBase", "branch", "files", "additions", "deletions"]);
 

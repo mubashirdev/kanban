@@ -1,11 +1,12 @@
 import {
-  closestCenter, DndContext, pointerWithin, DragOverlay, KeyboardSensor, PointerSensor, rectIntersection, useDroppable, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent, type DragStartEvent, type KeyboardCoordinateGetter,
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors,
+  type DragEndEvent, type DragStartEvent, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BOARD_COLUMNS, type Job, type Status, type Ticket } from "../../lib/api";
+import { collision, DRAG_ANNOUNCEMENTS } from "./boardDrag";
 import { Card } from "./Card";
 import { boardColumnOf, dropOrder, groupByColumn, regroupByColumn } from "./columns";
 import { playMove } from "./arrivals";
@@ -101,7 +102,7 @@ const CARD_HELP = "Arrow keys or J and K move between cards in a column, H and L
 const SortableCard = memo(function SortableCard({ ticket, onOpen, queued, held, ctx }: { ticket: Ticket; onOpen: (id: string) => void; queued?: number; held?: boolean; ctx: CardCtx }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: ticket.id,
-    data: { status: ticket.status },
+    data: { status: ticket.status, title: ticket.title },
     // A list item, not a button: the card holds its own buttons and links (pin, follow-up, job chip), which a button
     // would flatten for screen readers. Space picks it up and Enter opens it as before (aria-roledescription "card").
     attributes: { role: "listitem" },
@@ -337,22 +338,6 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   return { x: next.left + (next.width - rect.width) / 2, y: next.top + 70 };
 };
 
-// Prefer whatever is under the pointer (a card beats its column); fall back to nearest card.
-const collision: CollisionDetection = (args) => {
-  // Keyboard drags have no pointer: take what the moved card overlaps most (a card, else the column).
-  if (!args.pointerCoordinates) {
-    const overlap = rectIntersection(args);
-    if (overlap.length) return [overlap[0]];
-    return closestCenter(args);
-  }
-  const hits = pointerWithin(args);
-  if (hits.length) {
-    const card = hits.find((h) => !String(h.id).startsWith("col:"));
-    return [card ?? hits[0]];
-  }
-  return closestCenter(args);
-};
-
 /**
  * Phones: the shown column and each column's scroll, kept while the Board tab is closed (Now, Ask or Team unmount it),
  * so coming back lands where the user left. Per board; only this tab's memory, nothing is saved.
@@ -365,7 +350,7 @@ const KEYBOARD_OPTIONS = {
   coordinateGetter: keyboardCoordinates,
   keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
 };
-const ACCESSIBILITY = { screenReaderInstructions: { draggable: CARD_HELP } };
+const ACCESSIBILITY = { screenReaderInstructions: { draggable: CARD_HELP }, announcements: DRAG_ANNOUNCEMENTS };
 
 export function Board({ tickets, loading = false, onOpen, onMove, onAdd, filtered = false, restartPending = false, slug, jobs, onOpenJobs, via, collapsed, onCollapse: setColumnCollapsed, filter, onPin, done }: Props) {
   // The latest onPin, so the cards' context doesn't change on every render.

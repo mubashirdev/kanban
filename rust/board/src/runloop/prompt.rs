@@ -501,6 +501,13 @@ impl RunLoop {
         out
     }
 
+    /// The permission mode a ticket runs in: its own, else (a task) its main ticket's, else bypassPermissions.
+    pub fn permission_mode(&self, slug: &str, t: &Tk) -> String {
+        let own = |t: &Tk| t.s("permissionMode").filter(|m| runner::PERMISSION_MODES.contains(m)).map(str::to_string);
+        let main = || if t.tool { self.tickets.main_of(slug, t).and_then(|m| own(&m)) } else { None };
+        own(t).or_else(main).unwrap_or_else(|| runner::BYPASS.into())
+    }
+
     /// `chatArgs`: the flags a run of the ticket's chat gets.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn chat_args(&self, slug: &str, t: &Tk, profile: &Map<String, Value>, refine: bool, session_id: &str, resume: bool, system_prompt: Option<String>, cap: Option<f64>, browsers: Option<&RunBrowsers>) -> Vec<String> {
@@ -535,6 +542,7 @@ impl RunLoop {
             effort,
             ultracode,
             no_chrome: browsers.is_some_and(|b| b.no_chrome),
+            permission_mode: Some(self.permission_mode(slug, t)),
             ..Default::default()
         })
     }

@@ -18,7 +18,7 @@ import type { DroppedPushDevice, InboxItem, NotifyPatch, NotifyState, PushDevice
 import type { GenericSquadResult, HandIn, Huddle, HuddleFinding, HuddleLearning, HuddleMessage, HuddleMode, HuddleNote, HuddleNotes, HuddleParticipant, HuddlePreset, HuddleTemplate, LayerInfo, Level, ParticipantSession, RosterEntry, SquadCardRef, SquadCardState, SquadDraft, TeammateCardState } from "./types/huddle";
 import type { CronPreview, Job, Schedule, ScheduleHistoryItem, ScheduleInput } from "./types/schedules";
 import type { BugBlock, BugBlockId, BugReportResult, LearnCandidate, LearnChange, LearnedView, RemoteState } from "./types/settings";
-import type { ActivityEntry, Comment, FamilyViewRow, FeatureStatus, RewindResult, RewindUndoState, Ticket, TicketMode, UndoRewindResult, Workspace } from "./types/ticket";
+import type { ActivityEntry, Comment, FamilyViewRow, FeatureStatus, PermissionMode, RewindResult, RewindUndoState, Ticket, TicketMode, UndoRewindResult, Workspace } from "./types/ticket";
 import type { TeamUsage, TodaySpend } from "./types/usage";
 
 const inTicket = (ticket?: string | null) => (ticket ? `&ticket=${encodeURIComponent(ticket)}` : "");
@@ -319,7 +319,7 @@ export const api = {
       "POST", `${t(slug, id)}/gather`, { tickets, newGroup }),
   plan: (slug: string, id: string, action: "start" | "pause" | "resume" | "done") =>
     req<Ticket>("POST", `${t(slug, id)}/plan`, { action }),
-  updateTicket: (slug: string, id: string, patch: Partial<Pick<Ticket, "title" | "body" | "status" | "order" | "mode" | "notice" | "needs" | "tags" | "suggestedTags" | "important" | "runCapUsd" | "model" | "effort" | "ultracode" | "chrome" | "browsers">> & { expectedBody?: string; pinned?: boolean; freshChat?: boolean; oneSession?: true }) =>
+  updateTicket: (slug: string, id: string, patch: Partial<Pick<Ticket, "title" | "body" | "status" | "order" | "mode" | "notice" | "needs" | "tags" | "suggestedTags" | "important" | "runCapUsd" | "model" | "effort" | "ultracode" | "permissionMode" | "chrome" | "browsers">> & { expectedBody?: string; pinned?: boolean; freshChat?: boolean; oneSession?: true }) =>
     req<Ticket>("PATCH", t(slug, id), patch),
   /** cancelJobs: ids of the waiting jobs the user chose to cancel with it (left out: every job stays scheduled). */
   deleteTicket: (slug: string, id: string, cancelJobs?: string[]) =>
@@ -363,8 +363,9 @@ export const api = {
     req<TicketDiff>("GET", `${t(slug, id)}/diff${ignoreWhitespace ? "?w=1" : ""}`),
   /** fresh: "Send in a fresh chat" (the old chat stays visible, Claude no longer sees it). */
   /** `fresh`: "Send in a fresh chat". `keep`: "Send anyway" on an old chat, so the server keeps it (no automatic fresh chat). */
-  chat: (slug: string, id: string, text: string, opts: { fresh?: boolean; keep?: boolean } = {}) =>
-    req<Ticket>("POST", `${t(slug, id)}/chat`, { text, ...(opts.fresh ? { fresh: true } : {}), ...(opts.keep ? { keep: true } : {}) }),
+  /** sendId: the same id on a resend after a failure, so the board takes the message once. */
+  chat: (slug: string, id: string, text: string, opts: { fresh?: boolean; keep?: boolean; sendId?: string } = {}) =>
+    req<Ticket>("POST", `${t(slug, id)}/chat`, { text, ...(opts.fresh ? { fresh: true } : {}), ...(opts.keep ? { keep: true } : {}), ...(opts.sendId ? { sendId: opts.sendId } : {}) }),
   sendQueued: (slug: string, id: string, msgId: string) => req<Ticket>("POST", `${t(slug, id)}/queued/${msgId}`),
   discardQueued: (slug: string, id: string, msgId: string) => req<Ticket>("DELETE", `${t(slug, id)}/queued/${msgId}`),
   editQueued: (slug: string, id: string, msgId: string, text: string) => req<Ticket>("PATCH", `${t(slug, id)}/queued/${msgId}`, { text }),
@@ -492,6 +493,11 @@ export const api = {
   prSendFailures: (slug: string, id: string) => req<Ticket>("POST", `${t(slug, id)}/pr/send-failures`),
   prResolveConflicts: (slug: string, id: string) => req<Ticket>("POST", `${t(slug, id)}/pr/resolve-conflicts`),
   prMerge: (slug: string, id: string) => req<Ticket>("POST", `${t(slug, id)}/pr/merge`),
+  /** Answer a permission ask the running chat holds; `mode`: after approving a plan, the mode to go on in. */
+  answerPermission: (slug: string, id: string, askId: string, decision: "allow" | "always" | "deny", extra?: { message?: string; mode?: PermissionMode }) =>
+    req<Ticket>("POST", `${t(slug, id)}/permission`, { askId, decision, ...extra }),
+  /** Esc: end Claude's current turn and keep the run and its session. */
+  interrupt: (slug: string, id: string) => req<Ticket>("POST", `${t(slug, id)}/interrupt`),
   /** Stalled run: stop it, keep waiting, or restart it in the same session. */
   stall: (slug: string, id: string, action: "stop" | "wait" | "restart") => req<Ticket>("POST", `${t(slug, id)}/stall`, { action }),
   /** Usage limit: send "continue" now. */

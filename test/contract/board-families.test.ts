@@ -53,7 +53,7 @@ describe("plans: a main ticket's run adds tool tickets, and a ticket starts when
   const step = (title: string) => family.find((r) => r.title === title);
 
   beforeAll(async () => {
-    main = await newTicket("The feature", { body: "Split it in two steps." });
+    main = await newTicket("The feature", { body: "Split it in two steps.", model: "sonnet", effort: "low" });
     const run = { "x-ckanban-run": `${SLUG}/${main.id}` };
     writeFileSync(calls, JSON.stringify([
       { method: "POST", path: `${P}/tickets`, headers: run, body: { title: "Step A", body: "do a", planKey: "a" } },
@@ -69,6 +69,9 @@ describe("plans: a main ticket's run adds tool tickets, and a ticket starts when
       const rows = (await d.api("GET", `${P}/tickets/${main.id}/family`)).data;
       return rows.length === 3 && rows.slice(1).every((r: any) => r.status === "done") ? rows : null;
     }, 45_000, "both tool tickets to finish");
+    // No Task models pick on this board: the steps run on the main ticket's model and effort, not a model of the board's.
+    const a1 = await ticket(family.find((r: any) => r.title === "Step A").id);
+    expect([a1.model, a1.effort]).toEqual(["sonnet", "low"]);
     // Then the plan wakes the main ticket with the results, and finishes.
     await until(async () => {
       const m = await ticket(main.id);

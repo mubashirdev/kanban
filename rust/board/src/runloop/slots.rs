@@ -305,6 +305,52 @@ impl RunLoop {
             }
         }
     }
+
+    fn handle_of(&self, slug: &str, id: &str) -> Result<Arc<crate::runs::runner::RunHandle>, RunError> {
+        self.run_of(slug, id).and_then(|r| r.st.lock().handle.clone()).ok_or_else(|| RunError::other("this ticket isn't running"))
+    }
+
+    /// The user's answer to a permission ask the ticket's run holds ("allow", "always" or "deny"). `mode`: after an
+    /// approved plan, the mode the run goes on in (saved for later runs too).
+    pub async fn answer_ask(self: &Arc<Self>, slug: &str, id: &str, ask: &str, decision: &str, message: Option<String>, mode: Option<String>) -> Result<(), RunError> {
+        let h = self.handle_of(slug, id)?;
+        let plan = self.get(slug, id).and_then(|t| t.get("permissionAsks").and_then(Value::as_array).and_then(|a| a.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(ask)).cloned()));
+        let plan = plan.is_some_and(|a| a.get("tool").and_then(Value::as_str) == Some("ExitPlanMode"));
+        h.answer(ask, decision, message).await.map_err(|e| RunError { status: 409, message: e })?;
+        if !plan || decision == "deny" {
+            return Ok(());
+        }
+        let next = mode.unwrap_or_else(|| "default".into());
+        if next != "default" {
+            h.control(json!({ "subtype": "set_permission_mode", "mode": next })).await.map_err(RunError::other)?;
+        }
+        let me = self.clone();
+        let (s, i) = (slug.to_string(), id.to_string());
+        let _ = tokio::task::spawn_blocking(move || me.patch_quiet(&s, &i, obj(json!({ "permissionMode": next })))).await;
+        Ok(())
+    }
+
+    /// Esc in Claude Code: ends Claude's current turn and keeps the run and its session.
+    pub async fn interrupt(self: &Arc<Self>, slug: &str, id: &str) -> Result<(), RunError> {
+        let run = self.run_of(slug, id);
+        self.handle_of(slug, id)?.control(json!({ "subtype": "interrupt" })).await.map_err(RunError::other)?;
+        if let Some(r) = run {
+            r.st.lock().interrupted = true;
+        }
+        Ok(())
+    }
+
+    /// A setting changed while the ticket runs (model, permission mode): the running chat switches too. A refusal
+    /// is noted in the chat; the setting still applies from the next run.
+    pub fn apply_live(&self, slug: &str, id: &str, request: Value, what: &'static str) {
+        let (Ok(h), Some(me)) = (self.handle_of(slug, id), self.me.upgrade()) else { return };
+        let (s, i) = (slug.to_string(), id.to_string());
+        self.rt.spawn(async move {
+            if let Err(e) = h.control(request).await {
+                let _ = tokio::task::spawn_blocking(move || me.note(&s, &i, &format!("Couldn't change the {what} of the running chat ({e}). It applies from the next run."))).await;
+            }
+        });
+    }
 }
 
 /// `t` is the newest ticket of the group (latest `createdAt`, then the larger id).

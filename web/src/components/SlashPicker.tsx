@@ -1,8 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../lib/api";
 import { useLayer } from "../lib/layers";
-import { inlineSlashQuery, insertInlineCommand, matchCommands, SLASH_GROUPS, slashQuery, sourceLabel, type SlashCommand } from "../features/chat/slashText";
+import { argQuery, inlineSlashQuery, insertInlineCommand, matchArgs, matchCommands, SLASH_ARGS, slashGroup, slashQuery, sourceLabel, takesArgs, type SlashCommand } from "../features/chat/slashText";
 
 const GAP = 6;
 
@@ -45,17 +45,23 @@ export function useSlashCommands(slug: string, ticketId?: string): SlashCommand[
 
 /**
  * `/name` picker for the chat composer, like Claude Code's: typing `/` as the message's first character lists
- * skills, custom commands and built-ins in sections. ↑↓ choose, Enter/Tab insert `/name ` (not send), Esc closes.
- * `inline` (descriptions): `/` opens it at any word start, and the pick replaces just that word.
+ * built-in commands first, then skills and custom commands in sections. ↑↓ choose, Tab completes the name, Enter runs it
+ * (`onRun`), Esc closes. After `/model `, `/effort ` or `/mode ` it lists their values, the current one marked.
+ * `inline` (descriptions): `/` opens it at any word start, and the pick (Enter or Tab) replaces just that word.
  * Wire `handlers` onto the textarea and call `onKeyDown` first in its key handler (true = handled).
  */
-export function useSlashPicker({ commands, ref, setValue, inline = false }: {
+export function useSlashPicker({ commands, ref, setValue, inline = false, onRun, current }: {
   commands: SlashCommand[] | null;
   ref: RefObject<HTMLTextAreaElement | null>;
   setValue: (v: string) => void;
   inline?: boolean;
+  /** Chat: sends a picked command (Enter). Without it, Enter inserts like Tab. */
+  onRun?: (text: string) => void;
+  /** Values the ticket uses now, per command (currentArgs). */
+  current?: Record<string, string[]>;
 }) {
-  const [q, setQ] = useState<{ start: number; query: string } | null>(null);
+  // arg: the command whose value is being typed (`/model so`), else the `/name` itself is.
+  const [q, setQ] = useState<{ start: number; query: string; arg?: string } | null>(null);
   const query = q?.query ?? null;
   const [active, setActive] = useState(0);
   // Esc closes the picker for this one `/` (chat: until the message no longer starts with "/").
@@ -64,8 +70,10 @@ export function useSlashPicker({ commands, ref, setValue, inline = false }: {
   const list = useRef<HTMLDivElement>(null);
   const listId = useId();
 
-  const matches = query !== null && commands ? matchCommands(commands, query) : [];
-  const open = query !== null && matches.length > 0;
+  const args = q?.arg ? matchArgs(q.arg, q.query) : [];
+  const matches = query !== null && !q?.arg && commands ? matchCommands(commands, query) : [];
+  const count = q?.arg ? args.length : matches.length;
+  const open = query !== null && count > 0;
 
   useLayer(() => {
     if (q) dismissed.current = q.start;
@@ -88,43 +96,74 @@ export function useSlashPicker({ commands, ref, setValue, inline = false }: {
   const update = () => {
     const el = ref.current;
     if (!el || el.selectionStart !== el.selectionEnd) return setQ(null);
-    let next: { start: number; query: string } | null;
+    let next: { start: number; query: string; arg?: string } | null;
     if (inline) next = inlineSlashQuery(el.value, el.selectionStart);
     else {
       const word = slashQuery(el.value, el.selectionStart);
-      next = word === null ? null : { start: 0, query: word };
+      const arg = word === null ? argQuery(el.value, el.selectionStart) : null;
+      next = word !== null ? { start: 0, query: word } : arg ? { start: 0, query: arg.query, arg: arg.command } : null;
     }
     // Chat: a dismissed picker stays closed until the message no longer starts with "/".
     if (inline ? !next || next.start !== dismissed.current : !el.value.startsWith("/")) dismissed.current = null;
     if (next && next.start === dismissed.current) return setQ(null);
-    if (next?.start !== q?.start || next?.query !== query) setActive(0);
+    if (next?.start !== q?.start || next?.query !== query || next?.arg !== q?.arg) {
+      // A value list starts on the ticket's current value, so Enter right away changes nothing.
+      const mine = next?.arg ? current?.[next.arg] ?? [] : [];
+      setActive(Math.max(0, next?.arg ? matchArgs(next.arg, next.query).findIndex((a) => mine.includes(a.value)) : 0));
+    }
     setQ(next);
   };
 
-  const insert = (i: number) => {
+  const fill = (text: string) => {
+    caret.current = text.length;
+    setValue(text);
+    setQ(null);
+  };
+
+  /** Tab or a click fills the box; Enter runs the pick (a command with values opens their list instead). */
+  const pick = (i: number, run: boolean) => {
     const el = ref.current;
+    if (!el || !q) return;
+    if (q.arg) {
+      const a = args[i];
+      if (!a) return;
+      const text = `/${q.arg} ${a.value}`;
+      if (run && onRun) {
+        setQ(null);
+        onRun(text);
+      } else fill(text);
+      return;
+    }
     const c = matches[i];
-    if (!el || !c || !q) return;
+    if (!c) return;
     if (inline) {
       const r = insertInlineCommand(el.value, q.start, c.name);
       caret.current = r.caret;
       setValue(r.value);
-    } else {
-      // Replace the first word, keep whatever was typed after it.
-      const rest = el.value.replace(/^\/\S*\s?/, "");
-      const head = `/${c.name} `;
-      caret.current = head.length;
-      setValue(head + rest);
+      setQ(null);
+      return;
     }
+    // Replace the first word, keep whatever was typed after it.
+    const rest = el.value.replace(/^\/\S*\s?/, "");
+    if (run && onRun && !(c.kind === "builtin" && SLASH_ARGS[c.name])) {
+      setQ(null);
+      onRun(rest.trim() ? `/${c.name} ${rest}` : `/${c.name}`);
+      return;
+    }
+    const head = `/${c.name}${takesArgs(c) || rest ? " " : ""}`;
+    caret.current = head.length;
+    setValue(head + rest);
     setQ(null);
   };
 
   const onKeyDown = (e: React.KeyboardEvent): boolean => {
     if (!open || e.nativeEvent.isComposing) return false;
-    const go = (d: number) => setActive((a) => (a + d + matches.length) % matches.length);
+    const go = (d: number) => setActive((a) => (a + d + count) % count);
+    const plain = !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
     if (e.key === "ArrowDown") go(1);
     else if (e.key === "ArrowUp") go(-1);
-    else if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) insert(active);
+    else if (e.key === "Enter" && plain) pick(active, true);
+    else if (e.key === "Tab" && plain) pick(active, false);
     else return false;
     e.preventDefault();
     e.stopPropagation();
@@ -140,34 +179,37 @@ export function useSlashPicker({ commands, ref, setValue, inline = false }: {
     const style: CSSProperties = { left: Math.min(rect.left + 12, window.innerWidth - width - 8), width };
     if (rect.top > 300) style.bottom = window.innerHeight - rect.top + GAP;
     else style.top = rect.bottom + GAP;
-    let n = 0;
+    const row = (i: number, key: string, name: ReactNode, title: string, description: string, tag: string) => (
+      <div key={key} id={`${listId}-${i}`} role="option" aria-selected={i === active} className={`slash-item${i === active ? " on" : ""}`}
+        onMouseEnter={() => setActive(i)} onClick={() => pick(i, false)}>
+        <b title={title}>{name}</b>
+        <span title={description}>{description}</span>
+        {tag && <em className="snippet-scope">{tag}</em>}
+      </div>
+    );
+    let body: ReactNode;
+    if (q?.arg) {
+      const mine = current?.[q.arg] ?? [];
+      body = args.map((a, i) => row(i, a.value, <span className="slash-name">{a.value}</span>, a.value, a.description, mine.includes(a.value) ? "current" : ""));
+    } else {
+      // Section headers only for the full list; a filtered list is one ranking, best first.
+      let last = "";
+      body = matches.map((c, i) => {
+        const label = slashGroup(c).label;
+        const header = !query && label !== last ? <div key={`h-${label}`} className="slash-group" role="presentation">{label}</div> : null;
+        last = label;
+        const description = c.description || (c.source === "claude" ? "Claude Code skill" : "");
+        return [header, row(i, c.name, <>
+          {/* A long plugin namespace gives way first: the skill's own name stays readable. */}
+          <span className="slash-ns">/{c.name.includes(":") ? c.name.slice(0, c.name.lastIndexOf(":") + 1) : ""}</span>
+          <span className="slash-name">{c.name.slice(c.name.lastIndexOf(":") + 1)}</span>
+        </>, `/${c.name}`, description, sourceLabel(c))];
+      });
+    }
     popup = createPortal(
-      <div ref={list} id={listId} className="snippet-pop slash-pop" role="listbox" aria-label="Slash commands" style={style} onMouseDown={(e) => e.preventDefault()}>
-        {SLASH_GROUPS.map((g) => {
-          const items = matches.filter((c) => c.kind === g.kind);
-          if (!items.length) return null;
-          return (
-            <div key={g.kind} role="group" aria-label={g.label}>
-              <div className="slash-group">{g.label}</div>
-              {items.map((c) => {
-                const i = n++;
-                return (
-                  <div key={c.name} id={`${listId}-${i}`} role="option" aria-selected={i === active} className={`slash-item${i === active ? " on" : ""}`}
-                    onMouseEnter={() => setActive(i)} onClick={() => insert(i)}>
-                    <b title={`/${c.name}`}>
-                      {/* A long plugin namespace gives way first: the skill's own name stays readable. */}
-                      <span className="slash-ns">/{c.name.includes(":") ? c.name.slice(0, c.name.lastIndexOf(":") + 1) : ""}</span>
-                      <span className="slash-name">{c.name.slice(c.name.lastIndexOf(":") + 1)}</span>
-                    </b>
-                    <span title={c.description}>{c.description}</span>
-                    <em className="snippet-scope">{sourceLabel(c)}</em>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
-        <div className="snippet-foot">Type to filter · {matches.length} available</div>
+      <div ref={list} id={listId} className="snippet-pop slash-pop" role="listbox" aria-label={q?.arg ? `/${q.arg} values` : "Slash commands"} style={style} onMouseDown={(e) => e.preventDefault()}>
+        {body}
+        <div className="snippet-foot">{q?.arg ? "↑↓ choose · Enter applies · Tab fills · Esc closes" : onRun ? `↑↓ choose · Enter runs · Tab completes · Esc closes · ${count} available` : `Type to filter · ${count} available`}</div>
       </div>,
       document.body,
     );

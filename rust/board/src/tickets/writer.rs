@@ -443,7 +443,7 @@ impl Tickets {
             }
             clean.insert("title".into(), t.into());
         }
-        for k in ["body", "order", "mode", "notice", "runCapUsd", "model", "effort", "ultracode", "chrome", "browsers"] {
+        for k in ["body", "order", "mode", "notice", "runCapUsd", "model", "effort", "ultracode", "permissionMode", "chrome", "browsers"] {
             if let Some(v) = patch.get(k) {
                 clean.insert(k.into(), v.clone());
             }

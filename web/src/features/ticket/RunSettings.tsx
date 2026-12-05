@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { api, type BrowserPick, type BrowsersState, type Profile, type Ticket } from "../../lib/api";
+import { api, type BrowserPick, type BrowsersState, type PermissionMode, type Profile, type Ticket } from "../../lib/api";
 import { EFFORTS, MODELS } from "../../lib/models";
 import { Select } from "../../components/Select";
 import { ASK_CHROME, BrowserPicker, picksText, useBrowsers } from "../browsers/BrowsersDialog";
 import { Modal } from "../../components/Modal";
+import { MODE_LABELS } from "../chat/PermissionCards";
 
 const NEXT_RUN = "applies from the next run";
 
@@ -38,7 +39,7 @@ export function RunSettings({ profile, ticket, onError, startOpen = false, rows 
   profile: Profile; ticket: Ticket; onError: (msg: string) => void; startOpen?: boolean; rows?: boolean;
 }) {
   const slug = profile.slug;
-  const save = (patch: { model?: string | null; effort?: string | null; ultracode?: boolean | null }) =>
+  const save = (patch: { model?: string | null; effort?: string | null; ultracode?: boolean | null; permissionMode?: PermissionMode | null }) =>
     api.updateTicket(slug, ticket.id, patch).catch((e) => onError(`Not saved: ${e.message}`));
   const model = ticket.model ?? "";
   // "ultracode" saved as the effort (the first version): xhigh with ultracode on.
@@ -54,6 +55,8 @@ export function RunSettings({ profile, ticket, onError, startOpen = false, rows 
   const showModel = open || differs(model, profile.model);
   const showEffort = open || differs(effort, boardEffort);
   const showUltra = open || (ultra !== null && ultra !== boardUltra);
+  const mode = ticket.permissionMode ?? "";
+  const showMode = open || !!mode;
   return (
     <span className={rows ? "run-rows" : "run-settings"}>
       {showModel && <RunChip rows={rows} label="Model" value={model} board={profile.model ?? null} onChange={(v) => save({ model: v || null })}
@@ -63,6 +66,10 @@ export function RunSettings({ profile, ticket, onError, startOpen = false, rows 
       {showUltra && <RunChip rows={rows} label="Ultracode" short="Helper agents for big tasks" value={ultraValue} board={boardUltra ? "on" : "off"}
         onChange={(v) => save({ ultracode: v === "" ? null : v === "on" })} options={["on", "off"]}
         hint="Claude runs a workflow of helper agents for every big task. More thorough, uses much more of your plan." />}
+      {showMode && <RunChip rows={rows} label="Permissions" short="Changes the running chat too" value={mode} board={MODE_LABELS.bypassPermissions}
+        onChange={(v) => save({ permissionMode: (v || null) as PermissionMode | null })} options={["default", "acceptEdits", "plan", "auto", "bypassPermissions"]}
+        labelOf={(v) => MODE_LABELS[v as PermissionMode] ?? v}
+        hint="When Claude asks before using a tool. A running chat switches at once." />}
       {(open || !!ownPicks(ticket)) && <BrowsersChip rows={rows} profile={profile} ticket={ticket} onError={onError} />}
       {!rows && !(showModel && showEffort) && (
         <button className="mini-link run-settings-more" onClick={() => setOpen(true)}
@@ -85,7 +92,7 @@ function RunRowOrChip({ rows, label, short, title, children }: { rows?: boolean;
   );
 }
 
-function RunChip({ label, value, board, options, onChange, hint, short, rows }: {
+function RunChip({ label, value, board, options, onChange, hint, short, rows, labelOf = (v) => v }: {
   label: string;
   /** One-line hint under the label in `rows`. */
   short?: string;
@@ -97,17 +104,19 @@ function RunChip({ label, value, board, options, onChange, hint, short, rows }: 
   onChange: (v: string) => void;
   /** What the setting does, in the chip's tooltip. */
   hint?: string;
+  /** How an option reads (default: its value). */
+  labelOf?: (v: string) => string;
 }) {
-  const shown = value || board;
+  const shown = value ? labelOf(value) : board;
   const why = value ? `${label} set for this ticket` : `${label}: board default`;
   const boardLabel = `Board default${board ? ` (${board})` : ""}`;
   return (
     <RunRowOrChip rows={rows} label={label} short={short} title={`${why}, ${NEXT_RUN}${hint ? `. ${hint}` : ""}`}>
       <Select className={value ? "chip-set" : ""} ariaLabel={`${label} for this ticket, ${NEXT_RUN}`} value={value} onChange={onChange}
-        renderValue={() => rows ? (value || boardLabel) : shown ? <><span className="run-key">{label}</span>{shown}</> : `Default ${label.toLowerCase()}`}
+        renderValue={() => rows ? (value ? labelOf(value) : boardLabel) : shown ? <><span className="run-key">{label}</span>{shown}</> : `Default ${label.toLowerCase()}`}
         options={[
           { value: "", label: boardLabel },
-          ...options.map((o) => ({ value: o, label: o })),
+          ...options.map((o) => ({ value: o, label: labelOf(o) })),
         ]} />
     </RunRowOrChip>
   );

@@ -73,8 +73,11 @@ import { useDrawerSync } from "./useDrawerSync";
 import { usePanelKeys } from "./usePanelKeys";
 import { useDrawerTabs } from "./useDrawerTabs";
 
+/** Set while a description edit is unsaved: shows the discard question (App calls it when Back would leave the ticket). */
+export const unsavedEdit: { ask: (() => void) | null } = { ask: null };
+
 /** Ticket view: details on the left, the chat with Claude filling the right side. */
-export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: closeNow, nav, slideIn = true, beside = null, tabRequest, huddleSeed, onOpenTeam, jobs = [], onOpenJobs, moveTo, onPin }: {
+export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: closeNow, nav, slideIn = true, beside = null, tabRequest, huddleSeed, onOpenTeam, jobs = [], onOpenJobs, moveTo, onPin, onRunInTerminal }: {
   profile: Profile;
   ticket: Ticket;
   /** The board's tickets, for the planner/child links. */
@@ -102,6 +105,8 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   onOpenJobs?: (ticketId: string) => void;
   /** 📌 Pin (true) or unpin this ticket (with the board's Undo note). */
   onPin?: (on: boolean) => void;
+  /** Type a command into the board's Terminal panel (in this ticket's folder) and run it. */
+  onRunInTerminal?: (command: string) => void;
 }) {
   const claude = useClaudeName();
   // Errors from actions in this ticket show here, next to what failed, not in the page's top strip.
@@ -195,15 +200,24 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   const [leaving, setLeaving] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
-  const onClose = useCallback(() => {
+  const leave = useCallback(() => {
     if (leaveTimer.current) return;
     if (reducedMotion()) return closeNow();
     setLeaving(true);
     leaveTimer.current = setTimeout(closeNow, PANEL_LEAVE_MS);
   }, [closeNow]);
+  // An unsaved description edit asks first (prev/next don't leave while editing at all).
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const onClose = useCallback(() => (editing && body !== baseBody ? setConfirmDiscard(true) : leave()), [editing, body, baseBody, leave]);
+  useEffect(() => {
+    if (!editing || body === baseBody) return;
+    unsavedEdit.ask = () => setConfirmDiscard(true);
+    return () => { unsavedEdit.ask = null; };
+  }, [editing, body, baseBody]);
   // base: the board's ⌘K, ⌘B, N, ? and B may open their dialogs over the panel.
   const isTopLayer = useLayer(onClose, { skipInInputs: true, base: true });
-  useFocusTrap(panelRef, true);
+  // Beside the side panel column, Tab and screen readers may reach that column too.
+  useFocusTrap(panelRef, true, !beside);
   // Esc in a text box here (the chat box, the title, a tag field) leaves the box for the panel and keeps what was typed;
   // the next Esc closes the panel. Boxes that use Esc themselves (the description editor cancels) go first.
   useEffect(() => {
@@ -261,6 +275,8 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   // The title box (desktop; phones rename in the details sheet).
   const titleRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const revertTitle = useRef(false);
+  // The title when the box took focus: if it changes elsewhere meanwhile, the save doesn't overwrite it unasked.
+  const titleBase = useRef(ticket.title);
   // Leaving for the neighbouring ticket: keep a title edit, and don't drop an unsaved description edit.
   const step = (id: string | null | undefined, fresh = false) => {
     if (!id || !nav || editing || confirmDelete || confirmStart || confirmBranch || moveBoard !== null || confirmStop || confirmPark || picking || reportingBug) return;
@@ -271,7 +287,9 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   const working = ticket.status === "in_progress" || !!ticket.running;
   // A main ticket whose tool tickets work: Stop stops them (and it) after a confirm.
   const familyBusy = runningTools(ticket) > 0;
-  const att = working ? null : ticket.attention ?? null;
+  // While a run is on, the only thing that needs the user is a tool waiting for their OK.
+  const asking = working && (ticket.permissionAsks?.length ?? 0) > 0;
+  const att = working && !asking ? null : ticket.attention ?? null;
   const finish = useFinishMark(working, ticket);
   // Where "Your turn" leads: the header's reason and the main button both open it (goTo).
   const goal = attentionGoal(att, ticket);
@@ -321,6 +339,10 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   const saveTitle = async () => {
     if (!title.trim()) return setTitle(ticket.title);
     if (title === ticket.title) return;
+    if (titleBase.current !== ticket.title) {
+      setTitle(ticket.title);
+      return onError(`Your title "${title.trim()}" wasn't saved: it was changed to "${ticket.title}" while you typed.`);
+    }
     setTitleSave("saving");
     try {
       await api.updateTicket(slug, ticket.id, { title: title.trim() });
@@ -344,8 +366,15 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
     if (body === baseBody) return setEditing(false);
     api.updateTicket(slug, ticket.id, { body, expectedBody: baseBody })
       .then((t) => { setBaseBody(t.body); setEditing(false); })
-      .catch((e) => onError(e.message));
+      .catch(async (e) => {
+        // Changed elsewhere meanwhile (Claude or another tab): let the user pick, keeping their text.
+        const fresh = await api.ticket(slug, ticket.id).catch(() => null);
+        if (fresh && fresh.body !== baseBody) setConflict(fresh.body);
+        else onError(e.message);
+      });
   };
+  // The description saved elsewhere while the user edited it (theirs), until they pick a version.
+  const [conflict, setConflict] = useState<string | null>(null);
   // Marked Done: on to the next ticket of the column the ticket is in now (in the board's current order, not the column
   // the panel opened in), with prev/next starting over from there, or back to the board after that column's last one,
   // at once rather than after the save, so a close in the meantime can't be undone by a late jump.
@@ -377,6 +406,13 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
     setProposalPending(!!apply);
   }, []);
   const { goTo } = useGoTo({ goal, openTab, panelRef, slug, tabs, ticket, whereShown });
+  // Opened while it waits on the user: go straight to what it waits on, once per ticket.
+  const wentTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!goal || wentTo.current === ticket.id) return;
+    wentTo.current = ticket.id;
+    goTo();
+  }, [goal, ticket.id]); // eslint-disable-line react-hooks/exhaustive-deps -- goTo is rebuilt each render
   const goalOnScreen = useGoalOnScreen(panelRef, goal?.targets ?? null);
   // Every task of a main ticket's plan is done: Move to Done replaces Start work.
   const finished = runsTasks(ticket) && plan.finished;
@@ -473,7 +509,7 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
     const list: CommandAction[] = [];
     const add = (id: string, label: string, run: () => void, keys?: string[], hint = "this ticket") =>
       list.push({ id: `ticket-${id}`, label, hint, keys, run: afterBar(run) });
-    if (goal && !working) add("goal", "Go to what needs you", goTo, undefined, att?.label ?? "this ticket");
+    if (goal && (!working || asking)) add("goal", "Go to what needs you", goTo, undefined, att?.label ?? "this ticket");
     add("message", "Write a message to Claude", focusComposer, ["/"]);
     if (ticket.status !== "done" && (finished || ticket.status === "review")) add("done", "Mark done", () => setStatus("done"), next === "done" ? [MOD, "Shift", "Enter"] : undefined);
     if (!working && !finished && taskWait !== "waits" && (ticket.status === "backlog" || ticket.status === "planning")) add("start", isTask ? "Start this task" : "Start work", startWork, next === "start" ? [MOD, "Shift", "Enter"] : undefined);
@@ -539,7 +575,7 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
         {ticket.prUrl && ticket.status === "review" && <PrBox profile={profile} ticket={ticket as Ticket & { prUrl: string }} onError={onError} />}
 
         <div className="action-stack">
-          {goal && !working && !goalOnScreen && (
+          {goal && (!working || asking) && !goalOnScreen && (
             <button className="btn primary goal-btn" onClick={goTo} title={`${att!.label}: show me where`}>{goal.button}</button>
           )}
           {working && !familyBusy && <button className="btn danger outline" disabled={stopping} onClick={stop} title={`Stop ${claude} (${MOD}.)`}>{stopping ? "Stopping…" : `Stop ${claude}`}<KeyHint keys="⌘." /></button>}
@@ -672,6 +708,7 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   // The desktop title box's handlers.
   const titleProps = {
     value: title, "aria-label": "Title",
+    onFocus: () => { titleBase.current = ticket.title; },
     // A phone's box wraps, but the title stays one line: a new line (pasted) becomes a space.
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setTitle(e.target.value.replace(/\s*\n\s*/g, " ")),
     // Esc's blur runs with this render's title, so it is told to skip the save.
@@ -709,7 +746,7 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
   );
   // Phones, Chat tab: while the ticket waits on the user (and Claude isn't working), one slim line above the message
   // box says what for, with its one button (the same handlers as the Ticket tab's).
-  const turnAction = !att || working ? null : goal ? { label: goal.button, run: goTo }
+  const turnAction = !att || (working && !asking) ? null : goal ? { label: goal.button, run: goTo }
     : ticket.status === "review" && !finished ? { label: "Mark done", run: () => setStatus("done") } : null;
   // For questions, the chat hands in its own "show the open form" (the chip's), so the bar replaces the chip.
   const turnBar = phone && turnAction ? {
@@ -755,7 +792,7 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
     <FileLinksProvider slug={slug} ticketId={ticket.id} panel={panelRef}>
     <div ref={wrapRef} className={`drawer-wrap${slideIn ? "" : " no-fade"}${leaving ? " leaving" : ""}${beside ? " beside-panels" : ""}`}
       style={beside ? { right: beside.right, top: beside.top } : undefined} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside ref={panelRef} className={`panel ${dragging ? "resizing" : ""} ${slideIn ? "" : "no-slide"}${slim ? " head-slim" : ""}${leaving ? " leaving" : ""}`} role="dialog" aria-modal="true" aria-label={ticket.title} style={{ width }} tabIndex={-1}>
+      <aside ref={panelRef} className={`panel ${dragging ? "resizing" : ""} ${slideIn ? "" : "no-slide"}${slim ? " head-slim" : ""}${leaving ? " leaving" : ""}`} role={beside ? "region" : "dialog"} aria-modal={beside ? undefined : true} aria-label={ticket.title} style={{ width }} tabIndex={-1}>
         <div className="drawer-resize" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabIndex={0}
           title="Drag to resize · double-click to reset" {...handle} />
 
@@ -818,6 +855,7 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
               onBranch={() => setConfirmBranch(true)}
               onMoveToBoard={moveTo?.boards.length ? () => setMoveBoard(moveTo.boards[0].slug) : undefined}
               onPickSession={() => setPicking(true)}
+              onOpenTerminal={onRunInTerminal && ticket.resumeCommand ? () => onRunInTerminal(ticket.resumeCommand!) : undefined}
               onUnlink={() => act(() => api.linkSession(slug, ticket.id, null))}
               onCheckPr={() => act(() => api.checkPr(slug, ticket.id))}
               onReportBug={() => setReportingBug(true)}
@@ -909,7 +947,8 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
               <Chat slug={slug} ticket={ticket} tickets={tickets} contextRequest={contextRequest} onOpenTicket={onOpenTicket} onError={onError} onPendingProposal={onPendingProposal} onFilesChanged={diffState.reload}
                 onOpenTasks={tabs.includes("family") ? () => openTab("family") : undefined}
                 huddle={huddle} onOpenHuddle={() => setTab("huddle")} onOpenTeam={onOpenTeam} help={help}
-                onOpenOutput={openOutput} formRequest={formRequest} turnBar={turnBar} />
+                onOpenOutput={openOutput} formRequest={formRequest} turnBar={turnBar}
+                onOpenTerminal={onRunInTerminal && ticket.resumeCommand ? () => onRunInTerminal(ticket.resumeCommand!) : undefined} />
             )}
           </div>
         </div>
@@ -981,8 +1020,30 @@ export function TicketDrawer({ profile, ticket, tickets, onOpenTicket, onClose: 
         {reportingBug && (
           <BugReportDialog ticket={{ profile: slug, id: ticket.id, title: ticket.title }} onClose={() => setReportingBug(false)} />
         )}
+        {confirmDiscard && (
+          <ConfirmDialog title="Discard your description changes?" confirmLabel="Discard" onCancel={() => setConfirmDiscard(false)}
+            onConfirm={() => { setConfirmDiscard(false); unsavedEdit.ask = null; leave(); }}>
+            <p>The description you're editing isn't saved.</p>
+          </ConfirmDialog>
+        )}
+        {conflict !== null && (
+          <ConfirmDialog title="The description changed while you edited" confirmLabel="Save mine" busyLabel="Saving…" tone="primary"
+            onCancel={() => setConflict(null)}
+            onConfirm={async () => {
+              const t = await api.updateTicket(slug, ticket.id, { body, expectedBody: conflict });
+              setConflict(null);
+              setBaseBody(t.body);
+              setEditing(false);
+            }}>
+            <p>Save mine replaces it with your text. Cancel keeps you editing. The new version:</p>
+            <pre className="confirm-conflict">{conflict}</pre>
+            <button type="button" className="link-btn" onClick={() => { setBody(conflict); setBaseBody(conflict); setEditing(false); setConflict(null); }}>
+              Use the new version instead
+            </button>
+          </ConfirmDialog>
+        )}
         {confirmDelete && (
-          <DeleteTicketDialog slug={slug} ticket={ticket} onCancel={() => setConfirmDelete(false)} onDeleted={onClose} />
+          <DeleteTicketDialog slug={slug} ticket={ticket} onCancel={() => setConfirmDelete(false)} onDeleted={closeNow} />
         )}
       </aside>
     </div>

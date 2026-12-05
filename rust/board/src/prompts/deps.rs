@@ -171,34 +171,20 @@ pub fn ticket_topic(t: &Ticket) -> String {
     format!("{title} (from the ticket: {shown})")
 }
 
-/// The kinds with their default model and effort, in Bun's order (`KIND_DEFAULTS`).
-const KIND_DEFAULTS: [(&str, &str, &str); 8] = [
-    ("explore", "sonnet", "medium"),
-    ("build", "opus", "medium"),
-    ("fix", "opus", "medium"),
-    ("test", "opus", "medium"),
-    ("review", "fable", "high"),
-    ("with_you", "sonnet", "medium"),
-    ("group", "sonnet", "low"),
-    ("round", "sonnet", "low"),
-];
-
-/// The kinds' models in one line for prompts (`taskModelsText`).
+/// The kinds the user picked a model for on this board, in one line for prompts (`taskModelsText`); "none".
 pub fn task_models_text(overrides: Option<&Value>) -> String {
-    let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
-    for (kind, model, effort) in KIND_DEFAULTS {
-        let o = overrides.and_then(|v| v.as_object()).and_then(|m| m.get(kind));
-        let text = |k: &str| o.and_then(|o| o.get(k)).and_then(Value::as_str).filter(|s| !s.is_empty());
-        let key = match (text("model"), text("effort")) {
-            (Some(m), Some(e)) => format!("{m} at {e}"),
-            _ => format!("{model} at {effort}"),
-        };
-        match groups.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, kinds)) => kinds.push(kind),
-            None => groups.push((key, vec![kind])),
-        }
-    }
-    groups.iter().map(|(pick, kinds)| format!("{}: {pick}", kinds.join(", "))).collect::<Vec<_>>().join("; ")
+    let picks: Vec<String> = overrides
+        .and_then(|v| v.as_object())
+        .map(|m| {
+            m.iter()
+                .filter_map(|(kind, o)| {
+                    let text = |k: &str| o.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
+                    Some(format!("{kind}: {} at {}", text("model")?, text("effort")?))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if picks.is_empty() { "none".into() } else { picks.join("; ") }
 }
 
 static FROM_AUTOMATION: LazyLock<Regex> =

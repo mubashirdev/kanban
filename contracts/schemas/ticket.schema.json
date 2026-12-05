@@ -54,6 +54,8 @@
     "runStartedAt": { "type": ["string", "null"] },
     "stalled": { "$ref": "#/$defs/nullableObj" },
     "waitingOn": { "type": ["array", "null"], "items": { "$ref": "#/$defs/obj" } },
+    "permissionAsks": { "type": ["array", "null"], "items": { "$ref": "#/$defs/obj" } },
+    "permissionMode": { "enum": ["default", "acceptEdits", "plan", "auto", "bypassPermissions", null] },
     "notice": { "type": ["string", "null"] },
     "model": { "type": ["string", "null"] },
     "effort": { "type": ["string", "null"] },

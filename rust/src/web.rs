@@ -9,7 +9,7 @@ use std::path::{Component, Path, PathBuf};
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, combinators::BoxBody};
-use hyper::header::{CONNECTION, HeaderMap, HeaderValue, UPGRADE};
+use hyper::header::{CACHE_CONTROL, CONNECTION, HeaderMap, HeaderValue, UPGRADE};
 use hyper::{Method, Request, Response, StatusCode, Uri};
 
 pub type Body = BoxBody<Bytes, hyper::Error>;
@@ -84,7 +84,7 @@ impl Web {
         if let Some(rel) = relative(path) {
             let f = self.dir.join(&rel);
             if let Ok(bytes) = read_file(&f).await {
-                return with_type(bytes, content_type(&f));
+                return cached(&rel, with_type(bytes, content_type(&f)));
             }
         }
         let index = self.dir.join("index.html");
@@ -104,7 +104,7 @@ impl Web {
             let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
             let url = format!("/{}", parts.join("/"));
             if let Some(b) = find(&url) {
-                return with_static(b, content_type(Path::new(&url)));
+                return cached(&rel, with_static(b, content_type(Path::new(&url))));
             }
         }
         match find("/index.html") {
@@ -112,6 +112,14 @@ impl Web {
             None => plain(StatusCode::NOT_FOUND, "UI not built. Run: bun run build:web"),
         }
     }
+}
+
+/// Vite names every file in `assets/` after its content's hash: a browser may keep it for good.
+fn cached(rel: &Path, mut r: Response<Body>) -> Response<Body> {
+    if rel.starts_with("assets") {
+        r.headers_mut().insert(CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+    }
+    r
 }
 
 fn with_static(bytes: &'static [u8], ty: &'static str) -> Response<Body> {
@@ -293,8 +301,12 @@ mod tests {
         let body = |r: Response<Body>| async move { String::from_utf8(r.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap() };
         let r = web.answer(&get("/assets/a.css")).await;
         assert_eq!(r.headers()["content-type"], "text/css;charset=utf-8");
+        assert_eq!(r.headers()["cache-control"], "public, max-age=31536000, immutable");
         assert_eq!(body(r).await, "b{}");
+        // The page itself (and a missing asset's fallback to it) is never kept.
+        assert!(web.answer(&get("/assets/gone.js")).await.headers().get("cache-control").is_none());
         let r = web.answer(&get("/some/route")).await;
+        assert!(r.headers().get("cache-control").is_none());
         assert_eq!(r.headers()["content-type"], "text/html;charset=utf-8");
         assert_eq!(body(r).await, "<html>");
         let r = web.answer(&get("/api/nope")).await;
@@ -318,6 +330,7 @@ mod tests {
         let body = |r: Response<Body>| async move { String::from_utf8(r.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap() };
         let r = web.answer(&get("/assets/a%20b.js")).await;
         assert_eq!(r.headers()["content-type"], "text/javascript;charset=utf-8");
+        assert_eq!(r.headers()["cache-control"], "public, max-age=31536000, immutable");
         assert_eq!(body(r).await, "x()");
         for p in ["/", "/board/x", "/assets/../../etc/passwd", "/assets/%2e%2e/index.html"] {
             let r = web.answer(&get(p)).await;

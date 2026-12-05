@@ -1,14 +1,15 @@
 import DOMPurify from "dompurify";
-import { marked } from "marked";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, copy, type ActivityEntry } from "../../lib/api";
 import { ATTACHMENT_SRC, fileHref, fileKind, formatSize, opensInline } from "../../lib/attachText";
 import { FileLinkContext } from "../../lib/fileLinkContext";
 import { draftText } from "./draftText";
+import { markdownHtml } from "./markdownHtml";
 import { codePath, textPaths } from "./filePaths";
 import { opensNewTab } from "../../lib/links";
 import { ClaudeFace } from "./ConvTurn";
 import { sourceLabel, splitCommandMentions, type SlashCommand } from "./slashText";
+
 
 function textOf(content: unknown): string {
   if (typeof content === "string") return content;
@@ -169,8 +170,8 @@ function copyBars(doc: Document) {
 }
 
 /**
- * Claude's replies: a quote (usually a message it drafted for the user to send) becomes a card with a "Draft" label and
- * its own Copy button, which copies only the quote. Quotes inside quotes stay part of their card.
+ * Claude's replies: a quote (often a message it drafted for the user to send, but not always) becomes a card with a
+ * "Quote" label and its own Copy button, which copies only the quote. Quotes inside quotes stay part of their card.
  */
 function draftCards(doc: Document) {
   doc.querySelectorAll("blockquote").forEach((q) => {
@@ -181,12 +182,12 @@ function draftCards(doc: Document) {
     head.className = "draft-head";
     const label = doc.createElement("span");
     label.className = "draft-label";
-    label.textContent = "Draft";
+    label.textContent = "Quote";
     const bar = doc.createElement("button");
     bar.type = "button";
     bar.className = "draft-copy";
     bar.textContent = "Copy";
-    bar.title = "Copy this draft";
+    bar.title = "Copy this quote";
     head.append(label, bar);
     q.replaceWith(card);
     card.append(head, q);
@@ -334,11 +335,14 @@ function handleChips(doc: Document, handles: string[]) {
 
 /**
  * `commands`: `/name` mentions of these render as chips (ticket descriptions). `handles`: `@handle` mentions (huddles).
- * `drafts`: Claude's replies, where a quote becomes a Draft card with its own Copy button.
+ * `drafts`: Claude's replies, where a quote becomes a Quote card with its own Copy button.
+ * `noHtml`: text the user wrote, where HTML shows as typed.
  */
-export function Markdown({ text, commands, handles, drafts }: { text: string; commands?: SlashCommand[] | null; handles?: string[]; drafts?: boolean }) {
+export function Markdown({ text, commands, handles, drafts, noHtml }: {
+  text: string; commands?: SlashCommand[] | null; handles?: string[]; drafts?: boolean; noHtml?: boolean;
+}) {
   const links = useContext(FileLinkContext);
-  const clean = useMemo(() => DOMPurify.sanitize(marked.parse(text, { async: false, breaks: true }) as string, PURIFY), [text]);
+  const clean = useMemo(() => DOMPurify.sanitize(markdownHtml(text, noHtml), PURIFY), [text, noHtml]);
   // Inside a ticket, paths of files that exist become chips; they show once the board says which exist.
   const wanted = useMemo(() => (links ? pathsIn(clean) : []), [clean, links]);
   const [files, setFiles] = useState<Set<string> | undefined>();

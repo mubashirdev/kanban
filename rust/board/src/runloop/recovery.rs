@@ -410,7 +410,7 @@ impl RunLoop {
                 if t.is("oneSessionAsked") && !self.is_running(&slug, &t.id) {
                     if self.switch_to_one_session(&slug, t) {
                         self.note(&slug, &t.id, rules::ONE_SESSION_RECOVERED);
-                        let p = obj(json!({ "status": "ready", "outcome": null, "lastActivity": null, "runStartedAt": null, "interrupted": null, "waitingOn": null, "stalled": null, "followUpRun": null }));
+                        let p = obj(json!({ "status": "ready", "outcome": null, "lastActivity": null, "runStartedAt": null, "interrupted": null, "waitingOn": null, "permissionAsks": null, "stalled": null, "followUpRun": null }));
                         self.patch_quiet(&slug, &t.id, p);
                     }
                     continue;

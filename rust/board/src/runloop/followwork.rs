@@ -101,12 +101,24 @@ impl RunLoop {
                 let mgr = self.get(slug, &mgr_id).ok_or_else(|| RunError::other(format!("ticket {mgr_id} not found")))?;
                 let top = self.tickets.main_of(slug, &mgr).unwrap_or_else(|| mgr.clone());
                 let start_from = (top.is("branch") && top.is("worktree")).then(|| ts(&top, "branch").unwrap_or("").to_string());
-                let models = self.profile(slug).and_then(|p| p.get("taskModels").cloned());
-                let (model, effort) = crate::tickets::norm::kind_defaults(Some("build"), models.as_ref()).unwrap_or_default();
+                // The board's Task models pick for build when the user set one, else the main ticket's own model and effort.
+                let profile = self.profile(slug);
+                let models = profile.as_ref().and_then(|p| p.get("taskModels").cloned());
+                let main_model = ts(&top, "model").or_else(|| profile.as_ref().and_then(|p| p.get("mainModel")).and_then(Value::as_str).filter(|s| !s.is_empty())).map(str::to_string);
+                let (model, effort) = match crate::tickets::norm::kind_defaults(Some("build"), models.as_ref()) {
+                    Some((m, e)) => (Some(m), Some(e)),
+                    None => (main_model, ts(&top, "effort").map(str::to_string)),
+                };
                 let mut input = obj(json!({
                     "title": title, "body": body, "status": "backlog", "mode": "auto", "proposedAs": title, "madeFrom": src.id, "parentId": mgr.id,
-                    "kind": "build", "tool": true, "model": model, "effort": effort,
+                    "kind": "build", "tool": true,
                 }));
+                if let Some(m) = model {
+                    input.insert("model".into(), Value::String(m));
+                }
+                if let Some(e) = effort {
+                    input.insert("effort".into(), Value::String(e));
+                }
                 if let (Place::Step { .. }, Some(po)) = (&p, part_of) {
                     input.insert("partOf".into(), Value::String(po));
                 }
