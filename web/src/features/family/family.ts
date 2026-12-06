@@ -592,6 +592,9 @@ export function askClosed(t: { closedForms?: ClosedForms | null; runEndedAt?: st
     typeof c?.run === "string" ? c.run === ended : typeof c?.at === "string" && c.at >= ended);
 }
 
+/** In Done although its last run failed or was blocked (its main ticket moved it there and went on): the Tasks list marks it. */
+export const didntFinish = (t: FeatureTicket) => t.status === "done" && (t.outcome === "failed" || t.outcome === "blocked");
+
 /** A group is finished (folds) once every child is Done, Passed or Found a problem. */
 export const settled = (s: FamilyState) => s === "done" || s === "passed" || s === "problem";
 

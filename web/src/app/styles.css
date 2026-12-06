@@ -4831,6 +4831,7 @@ a.auto-li-title:hover { color: var(--accent-text); text-decoration: underline; }
 .ft-done-fold { width: 100%; align-items: center; min-height: 40px; border: 0; background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); text-align: left; }
 .ft-done-chev { display: inline-block; transition: transform var(--dur-base) var(--ease-out); }
 .ft-done-fold[aria-expanded="true"] .ft-done-chev { transform: rotate(90deg); }
+.ft-done-bad { color: var(--err); }
 /* The title keeps at least ~14em; when the actions don't fit beside it they wrap below it. */
 .ft-row { flex-wrap: wrap; }
 .ft-body { flex-basis: 14em; }

@@ -3,7 +3,7 @@
 import { resolveRun, runText } from "../../lib/models";
 import { useEffect, useMemo, useState } from "react";
 import { api, COLUMNS, type FamilyViewRow, type Profile, type Ticket } from "../../lib/api";
-import { childrenByParent, familyOf, runsTasks, familyState, featureRows, featureTasks, groupsOf, groupSummary, hideableCard, MAX_LEVEL, matchWords, newestFirst, settled, STATE_WORDS, shownState, subFeatureState, type FamilyRow, type FamilyState } from "./family";
+import { childrenByParent, didntFinish, familyOf, runsTasks, familyState, featureRows, featureTasks, groupsOf, groupSummary, hideableCard, MAX_LEVEL, matchWords, newestFirst, settled, STATE_WORDS, shownState, subFeatureState, type FamilyRow, type FamilyState } from "./family";
 import { ClaudeFace } from "../chat/ConvTurn";
 import { familyMood } from "../avatar/avatarMood";
 import { familyText } from "./FamilyPanel";
@@ -174,11 +174,14 @@ export function FamilyTab({ slug, profile, ticket, tickets, planTasks, onOpenTic
   const taskIds = new Set(featureTasks(rows).map((t) => t.id));
   // The Done fold counts its tasks too (not its rows: a finished group is one row holding several tasks).
   const doneTasks = doneUnits.reduce((n, u) => n + u.filter((r) => taskIds.has(r.ticket.id)).length, 0);
+  const unfinishedTasks = doneUnits.reduce((n, u) => n + u.filter((r) => taskIds.has(r.ticket.id) && didntFinish(r.ticket)).length, 0);
   const treeRow = (r: FamilyRow<Ticket>) => {
     const t = r.ticket;
     const group = holds(r, kids) && r.depth > 0;
     const inside = group ? below(t.id) : [];
     const groupState = rowState(r);
+    // Moved to Done after a failed or blocked run: say so instead of a green Done.
+    const unfinished = !group && !subRow(r) && didntFinish(t);
     const v = view.get(t.id);
     return (
       <li key={t.id} aria-current={t.id === ticket.id ? "true" : undefined}
@@ -191,7 +194,7 @@ export function FamilyTab({ slug, profile, ticket, tickets, planTasks, onOpenTic
           </button>
         ) : <span className="ft-chev none" aria-hidden>{holds(r, kids) && <ChevronDownIcon size={12} />}</span>}
         {/* Its Claude's face in the row's state (the words beside it say the state too). */}
-        <span className="ft-face" aria-hidden><ClaudeFace mood={familyMood(groupState)} size={24} /></span>
+        <span className="ft-face" aria-hidden><ClaudeFace mood={familyMood(unfinished ? "failed" : groupState)} size={24} /></span>
         {/* The title and its line open a short summary of the task (keyboard: Tab, then Enter). */}
         <button type="button" className="ft-open ft-body" onClick={() => setPeek(peek === t.id ? null : t.id)} aria-expanded={peek === t.id} title={t.title}>
           <span className="ft-title">{subRow(r) && <span className="part-chip ft-sub">Sub-feature</span>}{t.important && <ImportantStar />}{t.title}</span>
@@ -201,7 +204,7 @@ export function FamilyTab({ slug, profile, ticket, tickets, planTasks, onOpenTic
               : group
               ? <span className="ft-sum">{groupSummary(inside.filter((k) => taskIds.has(k.id)).map((k) => ({ kind: k.kind, state: stateOf(k) })))}</span>
               : <span className="ft-model">{[t.kind ? KIND_WORDS[t.kind] : null, runText(resolveRun(t, profile, claude))].filter(Boolean).join(" · ")}</span>}
-            <span className={`ft-st ${STATE_CLASS[groupState]}`}>{shownState(groupState)}</span>
+            <span className={`ft-st ${unfinished ? "prob" : STATE_CLASS[groupState]}`}>{unfinished ? "Didn't finish" : shownState(groupState)}</span>
             {v && cost(r) > 0 && <span className="ft-cost">{money(cost(r))}</span>}
           </span>
         </button>
@@ -251,7 +254,7 @@ export function FamilyTab({ slug, profile, ticket, tickets, planTasks, onOpenTic
           <li className="ft-done-li">
             <button type="button" aria-expanded={doneIsOpen} className="ft-row ft-done-fold"
               onClick={() => setDoneChoice({ id: ticket.id, open: !doneIsOpen })} title={doneIsOpen ? "Fold the finished tasks" : "Show the finished tasks"}>
-              Done · {doneTasks} <ChevronRightIcon size={12} className="ft-done-chev" aria-hidden />
+              Done · {doneTasks}{unfinishedTasks > 0 && <span className="ft-done-bad"> · {unfinishedTasks} didn't finish</span>} <ChevronRightIcon size={12} className="ft-done-chev" aria-hidden />
             </button>
           </li>
         )}

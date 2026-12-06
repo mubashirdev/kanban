@@ -1,7 +1,7 @@
 // Ticket families: "part of" links, the family tree and the New ticket feature choice.
 // The server side (parent suggestions, linking over HTTP, get_family) is the Rust binary now and is tested there.
 import { expect, test } from "bun:test";
-import { familyNearby, newestFirst, partOfFor, familyOf, parentLink, wouldLoop, type FamilyTicket } from "./family";
+import { didntFinish, familyNearby, newestFirst, partOfFor, familyOf, parentLink, wouldLoop, type FamilyTicket } from "./family";
 
 const at = (n: number) => `2026-10-${String(n).padStart(2, "0")}T00:00:00.000Z`;
 const tk = (id: string, n: number, links: Partial<FamilyTicket> = {}): FamilyTicket => ({ id, title: id.toUpperCase(), status: "backlog", createdAt: at(n), ...links });
@@ -72,4 +72,13 @@ test("newestFirst keeps the top ticket first and lists each ticket's children ne
   const r = (id: string, depth: number) => ({ ticket: { id } as any, depth, how: null });
   const out = newestFirst([r("top", 0), r("a", 1), r("a1", 2), r("a2", 2), r("b", 1), r("c", 1), r("c1", 2)] as any);
   expect(out.map((x) => x.ticket.id)).toEqual(["top", "c", "c1", "b", "a", "a2", "a1"]);
+});
+
+test("didntFinish: only a Done task whose last run failed or was blocked", () => {
+  const t = (status: string, outcome: string | null) => ({ ...tk("t", 1), status, outcome });
+  expect(didntFinish(t("done", "blocked"))).toBe(true);
+  expect(didntFinish(t("done", "failed"))).toBe(true);
+  expect(didntFinish(t("done", "done"))).toBe(false);
+  expect(didntFinish(t("done", null))).toBe(false);
+  expect(didntFinish(t("review", "blocked"))).toBe(false);
 });
