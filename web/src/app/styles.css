@@ -5717,7 +5717,12 @@ button.composer-old:hover { color: var(--text); }
 .column-head .icon-btn.tiny { width: 24px; height: 24px; }
 .topbar > .pill { min-height: 24px; }
 /* A20: a pressed state on everything you tap, and no double-tap zoom wait. */
-:is(.btn, .chip, .col-tab, .pn-item, .now-open, .icon-btn, .link-btn, .menu-item, .cmdbar-item, .card) { touch-action: manipulation; }
+* { touch-action: manipulation; }
+/* Feels like an app on a phone: the page itself never bounces, taps show the pressed states here instead of
+   iOS's grey box, and holding a control doesn't select its label (text in messages and fields stays selectable). */
+html, body { overscroll-behavior: none; }
+html { -webkit-tap-highlight-color: transparent; }
+:is(button, [role="button"], [role="tab"], summary, .btn, .chip, .card) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 :is(.btn, .chip, .icon-btn, .menu-item, .cmdbar-item):active:not(:disabled) { background: var(--border); }
 .btn.primary:active:not(:disabled) { background: var(--accent-strong); filter: brightness(0.94); }
 :is(.col-tab, .pn-item, .now-open):active { background: var(--surface-2); }
