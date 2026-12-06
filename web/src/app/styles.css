@@ -1888,7 +1888,7 @@ p.waiting-jobs-note { margin: 0; font-size: var(--fs-sm); }
   /* Sideways, the notch side has a safe-area inset: keep text and buttons out from under it. */
   .panel-main .chat-log { padding: var(--sp-5) max(var(--sp-4), env(safe-area-inset-right)) var(--sp-3h) max(var(--sp-4), env(safe-area-inset-left)); }
   .panel-main .composer { margin: 0 max(var(--sp-3), env(safe-area-inset-right)) var(--sp-3) max(var(--sp-3), env(safe-area-inset-left)); }
-  .panel .turn-bar { margin: 0 max(var(--sp-3), env(safe-area-inset-right)) var(--sp-2h) max(var(--sp-3), env(safe-area-inset-left)); }
+  .panel .turn-bar { margin: 0 max(var(--sp-3), env(safe-area-inset-right)) var(--sp-3) max(var(--sp-3), env(safe-area-inset-left)); }
   .turn-name, .me-meta, .steps-line, .time-divider { font-size: var(--fs-sm); }
 }
 .conv-tools { font-size: var(--fs-xs); opacity: 0.85; }
@@ -4020,8 +4020,8 @@ button.hd-mode:disabled { cursor: default; }
   .panel-ticket.editing .details-desc { border-top: 0; }
   .tabs::-webkit-scrollbar, .col-jump::-webkit-scrollbar, .board::-webkit-scrollbar { display: none; }
   .chat .composer { margin-bottom: env(safe-area-inset-bottom); }
-  /* The keyboard covers the home bar, so its inset would only leave an empty strip above the keyboard. */
-  .kb-open .chat .composer { margin-bottom: var(--sp-3); }
+  /* The keyboard covers the home bar, and iOS already pads its bar above the keyboard as much as the box's side gap. */
+  .kb-open .chat .composer { margin-bottom: 0; }
   .composer-keys { display: none; }
   .qopt { min-height: 44px; }
   .qkey { display: none; }
