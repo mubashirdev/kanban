@@ -168,7 +168,10 @@ async fn serve(listener: TcpListener, web: Arc<web::Web>, native: Arc<routes::Na
                 let (web, native, board) = (web.clone(), native.clone(), board.clone());
                 // Route on the path Bun's `new URL` would see (dot segments resolved).
                 web::normalize_target(&mut req);
-                async move { Ok::<_, std::convert::Infallible>(board.handle(req, peer, ckanban_board::gate::request::Listener::Local, &native, &web).await) }
+                async move {
+                    let gzip = web::accepts_gzip(&req);
+                    Ok::<_, std::convert::Infallible>(web::gzipped(gzip, board.handle(req, peer, ckanban_board::gate::request::Listener::Local, &native, &web).await).await)
+                }
             });
             let _ = http1::Builder::new().half_close(true).serve_connection(TokioIo::new(stream), svc).with_upgrades().await;
         });

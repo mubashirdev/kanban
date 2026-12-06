@@ -236,6 +236,48 @@ pub fn full(b: Bytes) -> Body {
     Full::new(b).map_err(|never| match never {}).boxed()
 }
 
+/// Whether the request's Accept-Encoding takes gzip (and doesn't turn it off with q=0).
+pub fn accepts_gzip<B>(req: &Request<B>) -> bool {
+    let Some(v) = req.headers().get(hyper::header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok()) else { return false };
+    v.split(',').any(|part| {
+        let mut bits = part.split(';').map(str::trim);
+        bits.next() == Some("gzip") && !bits.any(|q| q.replace(' ', "") == "q=0")
+    })
+}
+
+/// Text worth compressing: the page's HTML, scripts and styles, JSON and SVG.
+fn compressible(content_type: &str) -> bool {
+    let t = content_type.to_ascii_lowercase();
+    (t.starts_with("text/") && !t.starts_with("text/event-stream")) || t.contains("json") || t.contains("javascript") || t.contains("svg")
+}
+
+/// A finished answer (its whole length known: never a stream such as live updates) of compressible text over 1 KB,
+/// gzipped for a browser that takes it. Anything else goes out as it is.
+pub async fn gzipped(accepts_gzip: bool, r: Response<Body>) -> Response<Body> {
+    use hyper::body::Body as _;
+    let size = r.body().size_hint().exact();
+    let text = r.headers().get("content-type").and_then(|v| v.to_str().ok()).is_some_and(compressible);
+    let fits = r.status() == StatusCode::OK && !r.headers().contains_key(hyper::header::CONTENT_ENCODING) && size.is_some_and(|n| n >= 1024);
+    if !accepts_gzip || !text || !fits {
+        return r;
+    }
+    let (mut parts, body) = r.into_parts();
+    // A body with an exact length is a whole buffer (Full), which can't fail to read.
+    let bytes = body.collect().await.map(|c| c.to_bytes()).unwrap_or_default();
+    let input = bytes.clone();
+    let packed = tokio::task::spawn_blocking(move || {
+        use std::io::Write as _;
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(&input).and_then(|_| gz.finish())
+    })
+    .await;
+    let Ok(Ok(packed)) = packed else { return Response::from_parts(parts, full(bytes)) };
+    parts.headers.insert(hyper::header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    parts.headers.insert(hyper::header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    parts.headers.remove(hyper::header::CONTENT_LENGTH);
+    Response::from_parts(parts, full(Bytes::from(packed)))
+}
+
 pub fn plain(status: StatusCode, text: &str) -> Response<Body> {
     let mut r = Response::new(Full::new(Bytes::from(text.to_string())).map_err(|never| match never {}).boxed());
     *r.status_mut() = status;
@@ -338,5 +380,37 @@ mod tests {
             assert_eq!(body(r).await, "<html>", "{p}");
         }
         assert_eq!(web.answer(&get("/api/nope")).await.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn gzips_finished_text_answers_only() {
+        let req = |enc: &str| Request::get("/").header("accept-encoding", enc).body(()).unwrap();
+        assert!(accepts_gzip(&req("gzip, deflate, br")));
+        assert!(!accepts_gzip(&req("br")));
+        assert!(!accepts_gzip(&req("gzip;q=0")));
+        assert!(!accepts_gzip(&Request::get("/").body(()).unwrap()));
+
+        let json = "{\"a\":1}".repeat(400);
+        let answer = |ty: &'static str, text: String| with_type(text.into_bytes(), ty);
+        let r = gzipped(true, answer("application/json", json.clone())).await;
+        assert_eq!(r.headers()["content-encoding"], "gzip");
+        assert_eq!(r.headers()["vary"], "Accept-Encoding");
+        let packed = r.into_body().collect().await.unwrap().to_bytes();
+        let mut out = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&packed[..]), &mut out).unwrap();
+        assert_eq!(out, json);
+
+        // Small, not asked for, not text, or already encoded: as it is.
+        assert!(gzipped(true, answer("application/json", "{}".into())).await.headers().get("content-encoding").is_none());
+        assert!(gzipped(false, answer("application/json", json.clone())).await.headers().get("content-encoding").is_none());
+        assert!(gzipped(true, answer("image/png", json.clone())).await.headers().get("content-encoding").is_none());
+        let mut done = answer("text/plain", json.clone());
+        done.headers_mut().insert("content-encoding", HeaderValue::from_static("br"));
+        assert_eq!(gzipped(true, done).await.headers()["content-encoding"], "br");
+        // A stream (live updates) has no known length: never held back to compress.
+        let stream = http_body_util::StreamBody::new(futures_util::stream::iter(vec![Ok::<_, hyper::Error>(hyper::body::Frame::data(Bytes::from(json.clone())))]));
+        let mut live = Response::new(stream.boxed());
+        live.headers_mut().insert("content-type", HeaderValue::from_static("text/event-stream"));
+        assert!(gzipped(true, live).await.headers().get("content-encoding").is_none());
     }
 }

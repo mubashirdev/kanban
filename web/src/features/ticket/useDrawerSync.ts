@@ -46,7 +46,7 @@ export function useDrawerSync({
   }, [tab, tabs.length]);
 
   const links = (ticket.links ?? []).filter((l) => safeHref(l.url));
-  const loadOutputs = () => recentOutputs(slug, ticket.id).then((o) => setOutputCount(o.length)).catch(() => {});
+  const loadOutputs = () => recentOutputs(api.outputs, slug, ticket.id).then((o) => setOutputCount(o.length)).catch(() => {});
 
   useEffect(() => {
     loadOutputs();

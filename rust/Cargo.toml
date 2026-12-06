@@ -16,6 +16,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "proces
 hyper = { version = "1", features = ["http1", "server", "client"] }
 hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1"] }
 http-body-util = "0.1"
+# Gzip for answers the browser takes compressed (web::gzipped); the board crate already uses it.
+flate2 = "1"
 bytes = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

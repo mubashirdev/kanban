@@ -366,7 +366,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
     if (!pageIn) return;
     const first = filesAsked.current !== ticket.id;
     filesAsked.current = ticket.id;
-    recentOutputs(slug, ticket.id, first ? OPEN_REUSE_MS : 0).then(setFiles).catch(() => {});
+    recentOutputs(api.outputs, slug, ticket.id, first ? OPEN_REUSE_MS : 0).then(setFiles).catch(() => {});
   }, [slug, ticket.id, pageIn, newestUuid, running]);
   const pinned = !!ticket.main || !!feature.status;
   const cards = useMemo(() => filesByReply(entries, files, pinned ? STATUS_FILES : undefined), [entries, files, pinned]);

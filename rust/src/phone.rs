@@ -33,7 +33,10 @@ pub async fn serve(listener: TcpListener, web: Arc<Web>, native: Arc<Native>, bo
             let svc = service_fn(move |mut req: hyper::Request<hyper::body::Incoming>| {
                 crate::web::normalize_target(&mut req);
                 let (web, native, board) = (web.clone(), native.clone(), board.clone());
-                async move { Ok::<_, std::convert::Infallible>(board.handle(req, peer, Listener::Remote, &native, &web).await) }
+                async move {
+                    let gzip = crate::web::accepts_gzip(&req);
+                    Ok::<_, std::convert::Infallible>(crate::web::gzipped(gzip, board.handle(req, peer, Listener::Remote, &native, &web).await).await)
+                }
             });
             let _ = http1::Builder::new().half_close(true).serve_connection(TokioIo::new(stream), svc).with_upgrades().await;
         });
