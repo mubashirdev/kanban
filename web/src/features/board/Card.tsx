@@ -19,6 +19,7 @@ import { useNow } from "../../hooks/useNow";
 import { clearArrival, useArrival } from "./arrivals";
 import { watchMotion } from "./cardMotion";
 import { FolderShareNote } from "./FolderShareNote";
+import { TagChip } from "./Tags";
 import { attentionLabel, cardFamily, folderShareText, folderWaitPill, familyLineText, partChip, cardHuddleLine, HUDDLE_WORKING, huddleLineText, familyWorkingNames, finishMark, foldChips, openedAt, overCap, previewShown, shouldPulse, signInError, stepAge, stepsShown, stepsText, type FinishMark } from "./cardState";
 import { boardColumnOf } from "./columns";
 import { usePhone } from "../../hooks/usePhone";
@@ -177,7 +178,7 @@ function lastWho(m: SessionMessage, claude: string): string {
 
 /**
  * queued: 1-based place in the queue (status `ready`, or a reply waiting for the folder). held: a pending daemon restart holds it.
- * PR, huddle, linked tickets and tags show only in the ticket panel, not on the card.
+ * PR, huddle and linked tickets show only in the ticket panel, not on the card. Tags show on the card too.
  * limit: the board's slug and error toast, for the usage-limit buttons ("Continue now", auto-continue) and a stalled
  * run's Stop / Keep waiting / Restart.
  */
@@ -269,6 +270,7 @@ export const Card = memo(function Card({ a11yId, ticket, onClick, dragging, queu
       <ExternalIcon size={12} /> artifact
     </a>
   ) });
+  for (const g of ticket.tags ?? []) extras.push({ key: `tag-${g}`, label: `Tag: ${g}`, node: <TagChip name={g} /> });
   const folded = foldChips(extras);
   const hiddenLabels = extras.slice(folded.shown.length).map((x) => x.label);
   const signInChip = signIn && !done && <span className="badge failed sign-in" title={last!.text}>Sign-in needed</span>;
