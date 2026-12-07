@@ -53,6 +53,7 @@
     "stallMinutes": { "type": "number", "description": "0: off. Missing: 20." },
     "workspace": { "enum": ["worktree", "folder"], "description": "Missing: worktree." },
     "claudeAiConnectors": { "type": ["string", "array"], "items": { "type": "string" }, "description": "\"all\", \"none\" or a list of connector names. Missing: all." },
+    "pluginsOff": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Plugins (name@marketplace) the board's ticket runs turn off. Missing: none." },
     "mainModel": { "type": ["string", "null"] },
     "freshChatTokens": { "type": ["number", "null"] },
     "taskModels": { "type": ["object", "null"], "additionalProperties": true, "description": "Per ticket kind: model and effort (web/src/lib/models.ts TaskModels)." }

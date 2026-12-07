@@ -16,7 +16,7 @@ use super::routes::{Reply, Req, Writes, cap_value, user_only_refusal};
 use super::writer::{Refusal, bad, block, now};
 use crate::git::{repo, setup};
 use crate::index::text::js_trim;
-use crate::runs::connectors::{Connectors, parse_connector_setting};
+use crate::runs::connectors::{Connectors, parse_connector_setting, parse_plugins_off};
 
 fn body_obj(req: &Req) -> Result<Map<String, Value>, Refusal> {
     match serde_json::from_slice::<Value>(&req.body) {
@@ -284,6 +284,13 @@ pub fn routes(w: &Writes, req: &Req, slug: &str) -> Result<Reply, Refusal> {
     if let Some(v) = b.get("claudeAiConnectors") {
         let c = parse_connector_setting(v).ok_or_else(|| bad("claudeAiConnectors must be \"all\", \"none\" or a list of connector names"))?;
         set(&mut next, "claudeAiConnectors", connectors_json(c));
+    }
+    if let Some(v) = b.get("pluginsOff") {
+        if req.run.is_some() || req.huddle {
+            return Err((403, "only the user picks which plugins board runs leave out".into()));
+        }
+        let names = parse_plugins_off(v).ok_or_else(|| bad("pluginsOff must be a list of plugin names (name@marketplace), or null"))?;
+        set(&mut next, "pluginsOff", names);
     }
     if let Some(v) = b.get("stallMinutes") {
         let ok = v.as_f64().is_some_and(|n| n.fract() == 0.0 && (0.0..=1440.0).contains(&n));

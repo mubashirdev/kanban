@@ -161,6 +161,34 @@ pub fn board_connector_options(setting: Option<&Value>) -> ConnectorRunOptions {
     connector_run_options(&connector_setting(setting), known_connectors().as_deref())
 }
 
+/// `pluginsOff` as PATCH takes it: a list of plugin names (trimmed, no blanks or repeats) or null; None when invalid.
+pub fn parse_plugins_off(v: &Value) -> Option<Value> {
+    match v {
+        Value::Null => Some(Value::Null),
+        Value::Array(a) if a.iter().all(Value::is_string) => {
+            let mut out: Vec<String> = Vec::new();
+            for n in a.iter().filter_map(Value::as_str).map(|n| js::trim(n).to_string()) {
+                if !n.is_empty() && !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+            Some(serde_json::json!(out))
+        }
+        _ => None,
+    }
+}
+
+/// The `--settings` a board's runs get for its `pluginsOff`: those plugins turned off for the run only (the user's own
+/// Claude sessions keep them). None when the board turns none off.
+pub fn plugins_off_settings(v: Option<&Value>) -> Option<serde_json::Map<String, Value>> {
+    let names: Vec<&str> = v.and_then(Value::as_array)?.iter().filter_map(Value::as_str).collect();
+    if names.is_empty() {
+        return None;
+    }
+    let off: serde_json::Map<String, Value> = names.iter().map(|n| (n.to_string(), Value::Bool(false))).collect();
+    Some(serde_json::Map::from_iter([("enabledPlugins".to_string(), Value::Object(off))]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +201,15 @@ mod tests {
         assert!(o.env.is_empty());
         assert_eq!(connector_run_options(&Connectors::Keep(vec!["X".into()]), Some(&known)), no_connectors());
         assert_eq!(connector_tool_prefix("Claude Docs"), "mcp__claude_ai_Claude_Docs");
+    }
+
+    #[test]
+    fn plugins_off_become_run_settings() {
+        assert_eq!(parse_plugins_off(&serde_json::json!([" caveman@caveman ", "", "caveman@caveman", "x@y"])), Some(serde_json::json!(["caveman@caveman", "x@y"])));
+        assert_eq!(parse_plugins_off(&serde_json::json!("caveman")), None);
+        let s = plugins_off_settings(Some(&serde_json::json!(["caveman@caveman"]))).unwrap();
+        assert_eq!(Value::Object(s), serde_json::json!({ "enabledPlugins": { "caveman@caveman": false } }));
+        assert_eq!(plugins_off_settings(Some(&serde_json::json!([]))), None);
+        assert_eq!(plugins_off_settings(None), None);
     }
 }

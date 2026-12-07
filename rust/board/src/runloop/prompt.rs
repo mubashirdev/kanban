@@ -543,6 +543,7 @@ impl RunLoop {
             ultracode,
             no_chrome: browsers.is_some_and(|b| b.no_chrome),
             permission_mode: Some(self.permission_mode(slug, t)),
+            settings: crate::runs::connectors::plugins_off_settings(profile.get("pluginsOff")),
             ..Default::default()
         })
     }
