@@ -391,6 +391,7 @@ impl Tickets {
             waits_for_start: truthy(input.get("waitsForStart")),
             tool: truthy(input.get("tool")),
             start_from: s("startFrom"),
+            auto_title: truthy(input.get("autoTitle")),
         };
         let parent_id = nt.parent_id.clone();
         let t = {
@@ -440,6 +441,10 @@ impl Tickets {
             let t = if starred && !crate::index::text::js_trim(&st).is_empty() { st } else { title.clone() };
             if t != *title {
                 clean.insert("important".into(), Value::Bool(true));
+            }
+            // A new title, the user's or the first run's, replaces the placeholder made from a link.
+            if t != current.title && truthy(current.get("autoTitle")) {
+                clean.insert("autoTitle".into(), Value::Bool(false));
             }
             clean.insert("title".into(), t.into());
         }
@@ -836,6 +841,23 @@ mod tests {
         m.insert("title".into(), title.into());
         m.insert("status".into(), status.into());
         m
+    }
+
+    #[test]
+    fn a_placeholder_title_keeps_its_mark_until_the_title_changes() {
+        let (_d, t) = board();
+        let mut i = input("PR service#4512", "backlog");
+        i.insert("autoTitle".into(), true.into());
+        let a = t.create("b", i).unwrap();
+        assert_eq!(a.get("autoTitle"), Some(&Value::Bool(true)));
+        let mut same = Map::new();
+        same.insert("title".into(), "PR service#4512".into());
+        assert_eq!(t.update("b", &a.id, &same, true).unwrap().get("autoTitle"), Some(&Value::Bool(true)));
+        let mut renamed = Map::new();
+        renamed.insert("title".into(), "PR review: retry failed sends".into());
+        assert_eq!(t.update("b", &a.id, &renamed, false).unwrap().get("autoTitle"), Some(&Value::Bool(false)));
+        let typed = t.create("b", input("Typed by the user", "backlog")).unwrap();
+        assert_eq!(typed.get("autoTitle"), None);
     }
 
     #[test]

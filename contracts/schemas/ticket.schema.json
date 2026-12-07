@@ -67,6 +67,7 @@
     "jobId": { "type": ["string", "null"] },
     "source": { "$ref": "#/$defs/nullableObj" },
     "waitsForStart": { "type": "boolean" },
+    "autoTitle": { "type": "boolean" },
     "parentId": { "type": ["string", "null"] },
     "planKey": { "type": ["string", "null"] },
     "proposedAs": { "type": ["string", "null"] },

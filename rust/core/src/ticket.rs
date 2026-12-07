@@ -158,6 +158,8 @@ pub struct NewTicket {
     pub waits_for_start: bool,
     pub tool: bool,
     pub start_from: Option<String>,
+    /// The title is a placeholder the New ticket dialog made from a link; the first run renames it.
+    pub auto_title: bool,
 }
 
 /// `createTicket`'s ticket (not written): `id`, `order` (the column's entry order) and `at` (now) come from the caller.
@@ -214,6 +216,7 @@ pub fn new_ticket(input: NewTicket, id: &str, order: f64, at: &str) -> Ticket {
         ("waitsForStart", input.waits_for_start.then_some(Value::Bool(true))),
         ("tool", input.tool.then_some(Value::Bool(true))),
         ("startFrom", some(&input.start_from)),
+        ("autoTitle", input.auto_title.then_some(Value::Bool(true))),
     ];
     for (k, v) in fields {
         if let Some(v) = v {

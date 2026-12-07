@@ -498,6 +498,9 @@ impl Writes {
             }
         }
         input.insert("important".into(), Value::Bool(b.get("important") == Some(&Value::Bool(true))));
+        if b.get("autoTitle") == Some(&Value::Bool(true)) {
+            input.insert("autoTitle".into(), true.into());
+        }
         if let Some(po) = part_of.clone().filter(|_| !tool) {
             input.insert("partOf".into(), po.into());
             if let Some(via) = part_of_via {
@@ -599,7 +602,9 @@ impl Writes {
         }
         let target = self.tickets.get(slug, id).ok_or_else(|| (404, format!("ticket {id} not found")))?;
         let own = req.run.as_deref() == Some(format!("{slug}/{id}").as_str()) && !req.huddle;
-        let only_own = !b.is_empty() && b.keys().all(|k| k == "important" || k == "suggestedTags");
+        // A placeholder title made from a link is the ticket's own run's to replace (its rules ask it to).
+        let auto_title = truthy(target.get("autoTitle"));
+        let only_own = !b.is_empty() && b.keys().all(|k| k == "important" || k == "suggestedTags" || (k == "title" && auto_title));
         let status_in = b.get("status").and_then(Value::as_str);
         // One session: the ticket's own run asks for it alone (applied when the run ends); the user sends it with the
         // move from Planning to Ready (a proposal card's start), applied before the status is written.
@@ -838,6 +843,9 @@ impl Writes {
         let important = |x: &Tk| truthy(x.get("important"));
         if own && only_own && important(&target) != important(&t) {
             self.tickets.note(slug, id, if important(&t) { "Claude marked this ticket ⭐ Important." } else { "Claude cleared ⭐ Important." });
+        }
+        if own && only_own && target.title != t.title {
+            self.tickets.note(slug, id, &format!("Claude named this ticket \"{}\" (it was \"{}\").", t.title, target.title));
         }
         let changer = rights.planner.is_some() || rights.requester.is_some() || rights.runner.is_some() || rights.guest.is_some();
         if changer {

@@ -734,7 +734,7 @@ up the waiting jobs itself and only the user's click cancels anything.
 
 **POST body.** `title` (required, at most 500 characters), `body` (at most 200,000 bytes), `status` (one of `STATUSES`, default `backlog`), `mode` (`auto` or
 `interview`, default interview), `parentId`, `planKey`, `dependsOn: string[]`, `needs: string[]`, `tags: string[]`,
-`partOf`, `important`, `kind` (`TICKET_KINDS`), `model`, `effort`, `main: boolean` (a new ticket is a plain one, one Claude session that does the work itself, unless `main: true` asks for a main ticket that splits the work into task tickets), `gather: {id, group}[]` (only with
+`partOf`, `important`, `autoTitle: true` (the title is a placeholder the form made from a link; runs rename it), `kind` (`TICKET_KINDS`), `model`, `effort`, `main: boolean` (a new ticket is a plain one, one Claude session that does the work itself, unless `main: true` asks for a main ticket that splits the work into task tickets), `gather: {id, group}[]` (only with
 `main: true`), `newGroup`, `sessionId` (link an existing Claude session). Rules: `main: true` from a run
 needs a run answering the user's typed message (else 403) and refuses `parentId` and `sessionId` (400). A main
 ticket's (or tool group's) run adds tool tickets to its own family (400 unknown dependency). `parentId` from anyone

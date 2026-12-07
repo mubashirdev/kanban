@@ -306,6 +306,8 @@ export const api = {
     needs?: string[]; tags?: string[]; important?: boolean; proposedAs?: string; partOf?: string; kind?: TicketKind;
     /** This ticket's model and effort (left out = board default). */
     model?: string; effort?: string;
+    /** The title is a placeholder made from a link: the first run renames the ticket. */
+    autoTitle?: boolean;
   }) => req<Ticket>("POST", t(slug), input),
   /** The feature's "Where we are" status (on any ticket of its family). */
   featureStatus: (slug: string, id: string) => req<FeatureStatus>("GET", `${t(slug, id)}/status`),

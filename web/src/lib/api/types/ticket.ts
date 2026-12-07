@@ -164,6 +164,8 @@ export interface Ticket {
   tool?: boolean;
   /** A task waiting in Backlog for the user or its main ticket to start it (its plan doesn't start it on its own). */
   waitsForStart?: boolean;
+  /** The title is a placeholder made from a link; any new title clears it. */
+  autoTitle?: boolean;
   /** "Show on board": a task that also gets a card (its Your turn and needs-you still go to its main ticket's chat). */
   showOnBoard?: boolean | null;
   /** Tool tickets' results, shown in this chat as cards. */

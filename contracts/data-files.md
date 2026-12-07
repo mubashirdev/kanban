@@ -380,7 +380,10 @@ removes the whole folder (`Store.deleteTicket`).
   prUrl: null, outcome: null, lastActivity: null, lastRunAt: null, runCount: 0, error: null, createdAt, updatedAt`,
   then only the optional fields that were given (`scheduleId, jobId, source, parentId, planKey, proposedAs, madeFrom,
   dependsOn, needs, tags, important, partOf, partOfVia, model, raisedBy, kind, effort, main, waitsForStart, tool,
-  startFrom`). `body` is not in the front matter.
+  startFrom, autoTitle`). `body` is not in the front matter.
+- **Placeholder title:** `autoTitle: true` when the user left the title blank and the New ticket form made one from
+  the description's first link or line; each run and chat turn is then told to rename the ticket, and any new title
+  sets `autoTitle: false`.
 - **Package trim:** the board writes `setupPending: true` and `depsTrimmedAt: <iso>` on a Done ticket after removing
   the installed packages (`node_modules`, `.venv`, `__pycache__`...) from its kept copy of the folder
   (`rust/board/src/git/trim.rs`); a successful setup run sets `setupPending: false` and `depsTrimmedAt: null`.

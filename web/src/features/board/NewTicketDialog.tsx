@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { type ClaudeSession, type Profile, type Status, type Ticket, type TicketMode } from "../../lib/api";
-import { mainHint, modelWord, runsOn } from "./newTicketText";
+import { linkTitle, mainHint, modelWord, runsOn } from "./newTicketText";
 import { EFFORTS, modelOptions } from "../../lib/models";
 import { Select } from "../../components/Select";
 import { FeatureChoice, useFeatureChoice } from "./FeatureChoice";
@@ -28,7 +28,7 @@ export function NewTicketDialog({ slug, folder, profile, knownTags = [], tickets
   /** The board's tickets: a new ticket that shares words with an open feature is offered to it. */
   tickets?: Ticket[];
   onClose: () => void;
-  onCreate: (input: { title: string; body: string; status: Status; sessionId?: string; mode?: TicketMode; important?: boolean; tags?: string[]; partOf?: string; model?: string; effort?: string }) => Promise<void>;
+  onCreate: (input: { title: string; autoTitle?: boolean; body: string; status: Status; sessionId?: string; mode?: TicketMode; important?: boolean; tags?: string[]; partOf?: string; model?: string; effort?: string }) => Promise<void>;
 }) {
   const [mode, setMode] = useState<TicketMode>("interview");
   const [session, setSession] = useState<ClaudeSession | null>(null);
@@ -72,11 +72,15 @@ export function NewTicketDialog({ slug, folder, profile, knownTags = [], tickets
     else { el.style.height = ""; el.style.overflowY = ""; }
   }, [body, phone]);
 
+  // A blank title is fine when there is a description: the ticket gets a placeholder from its link or first line,
+  // and its first run gives it a real title once it has read the link.
+  const canSave = !!(title.trim() || body.trim());
   const submit = async (status: Status) => {
-    if (busy || !title.trim() || images.uploading) return;
+    if (busy || !canSave || images.uploading) return;
     setBusy(true);
+    const typed = title.trim();
     try {
-      await onCreate({ title: title.trim(), body, status, sessionId: session?.id, mode, ...(important ? { important } : {}), ...(tags.length ? { tags } : {}), ...(partOf ? { partOf } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
+      await onCreate({ title: typed || linkTitle(body), ...(typed ? {} : { autoTitle: true }), body, status, sessionId: session?.id, mode, ...(important ? { important } : {}), ...(tags.length ? { tags } : {}), ...(partOf ? { partOf } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
     } catch (e: any) {
       setErr(e.message);
       setBusy(false);
@@ -99,9 +103,9 @@ export function NewTicketDialog({ slug, folder, profile, knownTags = [], tickets
       }}>
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         {/* Small labels above the fields stay once you type (the placeholders are only examples). */}
-        <label className="field-label" htmlFor="new-ticket-title">Title<span className="req" aria-hidden>*</span></label>
+        <label className="field-label" htmlFor="new-ticket-title">Title</label>
         <div className="title-row">
-          <input id="new-ticket-title" aria-label="Title" aria-required="true" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What should be done?" />
+          <input id="new-ticket-title" aria-label="Title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional: Claude names it for you" />
           <StarToggle on={important} onChange={setImportant} keyHint="⌘D" />
         </div>
         <div className="field-label" aria-hidden>Details <span className="muted">(optional)</span></div>
@@ -164,9 +168,9 @@ export function NewTicketDialog({ slug, folder, profile, knownTags = [], tickets
         <FormError>{err}</FormError>
         {/* One main button (the mode toggle above says what Start does) and a quiet "Save for later". */}
         <div className="form-actions new-ticket-actions">
-          {!title.trim() && !busy && <span className="why-off new-ticket-why">Add a title to start</span>}
-          <button type="button" className="btn ghost" disabled={busy || !title.trim() || images.uploading} onClick={() => submit("backlog")} title={`Put it in Backlog; nothing runs until you start it (${MOD}S)`}>Save for later<KeyHint keys="⌘S" /></button>
-          <button type="button" className="btn primary icon-label" onClick={() => submit(startStatus)} disabled={busy || !title.trim() || images.uploading}
+          {!canSave && !busy && <span className="why-off new-ticket-why">Add a title or a description to start</span>}
+          <button type="button" className="btn ghost" disabled={busy || !canSave || images.uploading} onClick={() => submit("backlog")} title={`Put it in Backlog; nothing runs until you start it (${MOD}S)`}>Save for later<KeyHint keys="⌘S" /></button>
+          <button type="button" className="btn primary icon-label" onClick={() => submit(startStatus)} disabled={busy || !canSave || images.uploading}
             title={mode === "interview" ? "Goes to Planning: Claude asks its questions now" : "Goes to In Progress, or waits its turn if every slot is busy"}>
             {images.uploading ? "Uploading…" : busy ? "Starting…" : <>Start <kbd className="kbd-on-primary">⌘↵</kbd></>}
             <KeyHint keys="⌘↵" />

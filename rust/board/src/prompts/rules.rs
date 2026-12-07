@@ -639,6 +639,12 @@ pub fn source_note(t: &Ticket) -> String {
     }
 }
 
+/// A title the New ticket dialog made from a link (`autoTitle`): the run or chat renames the ticket once it has read
+/// what the link points to. Sent every turn until the title changes.
+pub fn auto_title_rule(id: &str) -> String {
+    format!("This ticket's title is a placeholder the board made from a link or the first line of its description. Once you have read what the description points to (a pull request, an issue, a Slack thread...), give the ticket a real title with the ckanban `update_ticket` tool (id {id}, only `title`): the kind of work, then what it is about, in plain words people remember, under 60 characters, e.g. \"PR review: retry failed WhatsApp sends\" or \"Fix: AI agent replies twice\". No numbers, repository names or links in it. Do it once, early, without mentioning it to the user.")
+}
+
 /// Notes other tickets' runs left on this ticket (`notesSection`).
 pub fn notes_section(notes: &[&Comment]) -> String {
     if notes.is_empty() {

@@ -437,6 +437,9 @@ impl RunLoop {
                 add(&mut system_prompt, n);
             }
         }
+        if t.is("autoTitle") {
+            add(&mut system_prompt, crate::prompts::rules::auto_title_rule(id));
+        }
         let _ = run_no;
         let one_session_start = one_session_start || one_session_chat;
         Some(Prep { prompt, system_prompt, fresh, fresh_chat, refine, quiet, run_no, one_session_start, output_dir, profile, ticket: t })
