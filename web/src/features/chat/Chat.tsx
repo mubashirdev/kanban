@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { taskStart, TASK_START_HINT } from "../ticket/taskStart";
 import {
-  api, onReconnect, subscribe, type Huddle, type OutputFile, type QueuedMessage, type SessionEntry, type Ticket,
+  api, onReconnect, subscribe, type Huddle, type OutputFile, type Profile, type QueuedMessage, type SessionEntry, type Ticket,
 } from "../../lib/api";
 import { HuddleCard } from "../huddle/HuddleCard";
 import { HuddleDigest } from "../huddle/HuddleDigest";
@@ -11,6 +11,7 @@ import { SquadCard } from "../team/SquadCard";
 import { AutomationCard, openAutomations } from "../schedules/AutomationCard";
 import { KeysBox } from "../connections/KeysBox";
 import { ContextChip } from "./ContextPanel";
+import { RunPicker } from "./RunPicker";
 import { autoGrow } from "../../lib/autoGrow";
 import { branchTicket } from "../../lib/branch";
 import { BranchCard } from "../board/BranchCard";
@@ -85,9 +86,11 @@ const HUDDLE_TAG = /<ckanban-context[^>]* huddle="/;
 /** How long the chat keeps an open form in view after coming back from its preview, while cards below it load. */
 const FORM_HOLD_MS = 1500;
 
-export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenOutput, onError, onPendingProposal, huddle = null, onOpenHuddle, onOpenTeam, help, onFilesChanged, contextRequest = 0, formRequest = 0, turnBar, onOpenTerminal }: {
+export function Chat({ slug, profile, ticket, tickets, onOpenTicket, onOpenTasks, onOpenOutput, onError, onPendingProposal, huddle = null, onOpenHuddle, onOpenTeam, help, onFilesChanged, contextRequest = 0, formRequest = 0, turnBar, onOpenTerminal }: {
   /** A Date.now() stamp: a new one opens the Context panel (the ticket ⋯ menu's Context item). */
   contextRequest?: number;
+  /** The board, for the message box's model and effort picker (none without it, e.g. a task's sheet). */
+  profile?: Profile;
   /** A Date.now() stamp: a new one scrolls to the open questions form (back from a preview opened from it). */
   formRequest?: number;
   slug: string;
@@ -1210,6 +1213,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
           <ContextChip slug={slug} kind="ticket" id={ticket.id} openRequest={Math.max(contextRequest, contextLocal)} quietBelow={phone ? 80 : undefined} />
           {/* The old-chat line only for a big re-read (over 100k tokens); Send still asks for any old chat. */}
           <span className="composer-meta">
+            {profile && <RunPicker profile={profile} ticket={ticket} running={running} onError={onError} />}
             {phone ? null : old && old.tokens > OLD_LINE_MIN_TOKENS ? (
               <button className="muted small composer-hint composer-old" title={`${old.title} Click to see what fills Claude's memory.`}
                 onClick={() => setContextLocal(Date.now())}>{old.phoneLine}</button>
@@ -1238,7 +1242,7 @@ export function Chat({ slug, ticket, tickets, onOpenTicket, onOpenTasks, onOpenO
       </div>
       {sheetTask && (
         <TaskSheet title={sheetTask.title} onClose={sheet.close} onOpenFull={() => onOpenTicket(sheetTask.id)}>
-          <Chat key={sheetTask.id} slug={slug} ticket={sheetTask} tickets={tickets} onOpenTicket={onOpenTicket} onError={onError} />
+          <Chat key={sheetTask.id} slug={slug} profile={profile} ticket={sheetTask} tickets={tickets} onOpenTicket={onOpenTicket} onError={onError} />
         </TaskSheet>
       )}
     </div>

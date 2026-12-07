@@ -5293,6 +5293,12 @@ button.composer-old:hover { color: var(--text); }
 .composer-foot.one-row .composer-hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-foot.one-row .composer-actions { flex: none; margin-left: auto; }
 .composer-foot.one-row .ctx-chip { border: 0; padding: 0 var(--sp-3h) 0 var(--sp-3); min-height: 30px; font-size: var(--fs-sm); }
+.select-note { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3h) var(--sp-3); font-size: var(--fs-xs); color: var(--muted); white-space: normal; }
+.select-note b { color: var(--text); font-size: var(--fs-sm); }
+/* The message box's model and effort (RunPicker.tsx): two quiet text buttons, each opening its list. */
+.run-pick { display: inline-flex; align-items: center; flex: none; }
+.run-pick-item .select-trigger { border: 0; background: none; padding: 0 var(--sp-2h); min-height: 30px; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--muted); border-radius: var(--r-pill); }
+.run-pick-item .select-trigger:hover { color: var(--text); background: var(--surface-2); }
 .sheet-kbd { width: 20px; text-align: center; border: 0; background: none; padding: 0; font: 600 var(--fs-lg) system-ui, sans-serif; color: var(--muted); }
 .ctx-pop {
   position: absolute; left: 0; bottom: calc(100% + 8px); z-index: var(--z-menu); width: 340px; max-height: min(70vh, 560px); overflow-y: auto;
@@ -5330,6 +5336,9 @@ button.composer-old:hover { color: var(--text); }
   .composer-meta { flex: 1 1 100%; }
   .composer-foot.one-row .composer-meta { flex: 1 1 auto; }
   .composer-foot.one-row .ctx-chip { min-height: var(--tap); }
+  .run-pick-item .select-trigger { min-height: var(--tap); }
+  .menu-sheet .select-note { font-size: var(--fs-md); padding: 0 var(--sp-4) var(--sp-3) var(--sp-3); }
+  .menu-sheet .select-note b { font-size: var(--fs-lg); }
   .menu-sheet > .ctx-pop { padding: var(--sp-2h) var(--sp-5) max(var(--sp-6), env(safe-area-inset-bottom)); font-size: var(--fs-md); }
   .ctx-pop h3 { font-size: var(--fs-md); }
   .ctx-top b { font-size: var(--fs-xl); }
@@ -5673,7 +5682,8 @@ button.composer-old:hover { color: var(--text); }
   }
   .chat > .composer > textarea::-webkit-scrollbar { display: none; }
   .chat > .composer > .composer-foot.one-row { display: flex; align-items: center; gap: var(--sp-2); }
-  .chat > .composer .composer-meta { display: none; }
+  /* Only the model and effort picker here (the hint and old-chat line are desktop only). */
+  .chat > .composer .composer-meta { display: flex; flex: 1 1 auto; min-width: 0; }
   .chat > .composer .image-pick-group { flex: none; }
   .chat > .composer .image-pick-group .btn.image-pick.add-pick { width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap); border: 0; border-radius: 50%; background: none; color: var(--muted); }
   .chat > .composer .ctx { flex: none; align-self: center; }

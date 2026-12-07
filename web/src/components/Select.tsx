@@ -24,7 +24,7 @@ function textOf(n: ReactNode): string {
 }
 
 /** Styled dropdown replacing the native <select>. Keyboard: Enter/Space/↓ open, ↑↓ move, type to jump, Enter pick, Esc close. */
-export function Select<T extends string>({ value, options, onChange, footer, className, ariaLabel, ariaDescribedBy, renderValue, menuClassName, renderOption, menuMaxHeight = 320, badge }: {
+export function Select<T extends string>({ value, options, onChange, footer, className, ariaLabel, ariaDescribedBy, renderValue, menuClassName, renderOption, menuMaxHeight = 320, badge, note }: {
   value: T;
   options: SelectOption<T>[];
   onChange: (v: T) => void;
@@ -42,6 +42,8 @@ export function Select<T extends string>({ value, options, onChange, footer, cla
   menuMaxHeight?: number;
   /** Extra content inside the root, e.g. a <KeyHint>. */
   badge?: ReactNode;
+  /** A line above the options, e.g. what the list sets and when it applies. */
+  note?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -171,6 +173,7 @@ export function Select<T extends string>({ value, options, onChange, footer, cla
       {open && createPortal(
         <MenuSheet onClose={() => setOpen(false)}>
           <div className={`select-menu ${menuClassName ?? ""}`} role="listbox" id={listId} aria-label={ariaLabel} ref={menu} style={pos}>
+            {note && <div className="select-note">{note}</div>}
             {items.map((it, i) =>
               it.kind === "option" ? (
                 <div key={it.o.value} id={`${listId}-${i}`} role="option" aria-selected={it.o.value === value} aria-disabled={it.o.disabled}
